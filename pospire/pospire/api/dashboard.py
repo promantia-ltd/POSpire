@@ -42,6 +42,10 @@ def _empty_top_categories():
 	return []
 
 
+def _empty_recent_invoices():
+	return []
+
+
 def _empty_shift_summary():
 	return {
 		"opening_float": 0,
@@ -358,6 +362,38 @@ def _get_top_products(pos_opening_shift):
 	]
 
 
+def _get_recent_invoices(pos_opening_shift, limit=8):
+	rows = frappe.db.sql(
+		"""
+		SELECT
+			si.name,
+			si.customer,
+			si.grand_total,
+			si.status,
+			si.creation
+		FROM `tabSales Invoice` si
+		WHERE si.is_pos = 1
+			AND si.posa_pos_opening_shift = %(shift)s
+			AND si.docstatus IN (0, 1, 2)
+		ORDER BY si.creation DESC
+		LIMIT %(limit)s
+		""",
+		{"shift": pos_opening_shift, "limit": cint(limit)},
+		as_dict=True,
+	)
+
+	return [
+		{
+			"name": row.name,
+			"customer": row.customer,
+			"grand_total": flt(row.grand_total),
+			"status": row.status,
+			"time": row.creation.strftime("%H:%M") if row.creation else "",
+		}
+		for row in rows
+	]
+
+
 def _get_top_categories(pos_opening_shift):
 	rows = frappe.db.sql(
 		"""
@@ -402,6 +438,7 @@ def get_shift_dashboard():
 	top_products = _empty_top_products()
 	top_categories = _empty_top_categories()
 	shift_summary = _empty_shift_summary()
+	recent_invoices = _empty_recent_invoices()
 	opening_shift = _get_current_open_shift()
 	if not opening_shift:
 		return {
@@ -412,6 +449,7 @@ def get_shift_dashboard():
 			"top_products": top_products,
 			"top_categories": top_categories,
 			"shift_summary": shift_summary,
+			"recent_invoices": recent_invoices,
 		}
 
 	pos_opening_shift = opening_shift["name"]
@@ -429,6 +467,7 @@ def get_shift_dashboard():
 	top_products = _get_top_products(pos_opening_shift)
 	top_categories = _get_top_categories(pos_opening_shift)
 	shift_summary = _get_shift_summary(opening_shift)
+	recent_invoices = _get_recent_invoices(pos_opening_shift)
 
 	return {
 		"cards": cards,
@@ -438,6 +477,7 @@ def get_shift_dashboard():
 		"top_products": top_products,
 		"top_categories": top_categories,
 		"shift_summary": shift_summary,
+		"recent_invoices": recent_invoices,
 	}
 
 

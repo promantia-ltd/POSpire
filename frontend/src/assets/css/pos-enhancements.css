@@ -4709,7 +4709,7 @@ body:has(.pos-page) .page-body {
 /*
  * NOTE: A previous version of this file forced --v-layout-top: 48px on
  * .v-main:has(.pos-page) "to ensure footer borders are fully visible".
- * That hack lied about the navbar height (real height: 72px, see
+ * That hack lied about the navbar height (real height: 64px, see
  * Navbar.vue) and caused the navbar to overlay the top 24px of v-main's
  * content area — invisible while there was nothing pinned to the top of
  * v-main, but it clipped the OfflineBanner once we mounted it inside
@@ -5408,4 +5408,99 @@ body:has(.pos-page) .items-list-scroll .v-data-table .v-table__wrapper,
 		font-size: 0.75rem;
 		padding: 3px 8px;
 	}
+}
+
+/* ==========================================================================
+   POS redesign tokens (--pos-*)
+   Source: POSpire UI Redesign Specification v1.0, section 4 and Appendix A.
+   Light values come from the spec. Dark values follow the existing dark
+   palette (.v-theme--dark above), so the theme toggle behaves as before.
+   The legacy --pospire-* tokens stay in place for screens not yet redesigned.
+   ========================================================================== */
+:root {
+	/* Colour */
+	/*
+	 * Teal roles (white on #00afc1 is only 2.66:1, so it never carries text):
+	 *   --pos-primary        accents, tints, borders, focus rings
+	 *   --pos-primary-fill   solid button fill; label must be large and bold (3.51:1)
+	 *   --pos-primary-hover  hover / pressed fill (4.75:1 with white)
+	 *   --pos-primary-text   teal text or icons on a light surface (4.75:1)
+	 */
+	--pos-primary: #00afc1;
+	--pos-primary-fill: #0097a7;
+	--pos-primary-hover: #087f8c;
+	--pos-primary-pressed: #087f8c;
+	--pos-primary-text: #087f8c;
+	--pos-primary-tint: rgba(0, 175, 193, 0.12);
+	--pos-on-primary: #ffffff;
+	--pos-text: #172b4d;
+	--pos-text-secondary: #667085;
+	--pos-bg: #f5f7fa;
+	--pos-surface: #ffffff;
+	--pos-border: #e4e7ec;
+	--pos-success: #16a34a;
+	--pos-success-tint: rgba(22, 163, 74, 0.12);
+	--pos-warning: #d97706;
+	--pos-warning-tint: rgba(217, 119, 6, 0.14);
+	--pos-danger: #dc2626;
+	--pos-danger-tint: rgba(220, 38, 38, 0.1);
+
+	/* Radius */
+	--pos-radius-sm: 4px;
+	--pos-radius-md: 8px;
+	--pos-radius-lg: 12px;
+
+	/* Spacing (4px base) */
+	--pos-space-1: 4px;
+	--pos-space-2: 8px;
+	--pos-space-3: 12px;
+	--pos-space-4: 16px;
+	--pos-space-5: 20px;
+	--pos-space-6: 24px;
+	--pos-space-8: 32px;
+
+	/* Shadow */
+	--pos-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+	--pos-shadow-md: 0 4px 8px rgba(16, 24, 40, 0.08);
+
+	/* Typography (Inter is already loaded at the top of this file) */
+	--pos-font-family: var(--pospire-font-family);
+	--pos-font-title: 20px;
+	--pos-font-section: 16px;
+	--pos-font-product-name: 15px;
+	--pos-font-price: 17px;
+	--pos-font-body: 14px;
+	--pos-font-meta: 12px;
+	--pos-font-total: 28px;
+
+	/* Control sizes */
+	--pos-header-height: 64px;
+	--pos-input-height: 40px;
+	--pos-btn-height: 40px;
+	--pos-btn-primary-height: 48px;
+	--pos-touch-target: 40px;
+	--pos-cart-row-height: 56px;
+}
+
+.v-theme--dark {
+	--pos-primary: #00bcd4;
+	--pos-primary-fill: #00bcd4;
+	--pos-primary-hover: #26c6da;
+	--pos-primary-pressed: #0097a7;
+	--pos-primary-text: #26c6da;
+	--pos-primary-tint: rgba(0, 188, 212, 0.16);
+	--pos-on-primary: #0f172a;
+	--pos-text: #f8fafc;
+	--pos-text-secondary: #cbd5e1;
+	--pos-bg: #0f172a;
+	--pos-surface: #111827;
+	--pos-border: #334155;
+	--pos-success: #66bb6a;
+	--pos-success-tint: rgba(102, 187, 106, 0.16);
+	--pos-warning: #ffb74d;
+	--pos-warning-tint: rgba(255, 183, 77, 0.16);
+	--pos-danger: #ef5350;
+	--pos-danger-tint: rgba(239, 83, 80, 0.16);
+	--pos-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+	--pos-shadow-md: 0 4px 8px rgba(0, 0, 0, 0.4);
 }

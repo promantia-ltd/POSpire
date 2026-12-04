@@ -154,6 +154,7 @@ export default {
 						tension: 0.4,
 						pointRadius: 3,
 						borderRadius: props.variant === "bar" ? 6 : 0,
+						maxBarThickness: 40,
 					},
 				],
 			};
@@ -162,10 +163,13 @@ export default {
 		const htmlLegendItems = computed(() => {
 			if (!isRadial.value) return [];
 			const palette = Array.isArray(props.colors) ? props.colors : CATEGORICAL;
+			const total = props.values.reduce((sum, v) => sum + (Number(v) || 0), 0);
 			return props.labels.map((label, index) => ({
 				index,
 				label,
-				value: props.valueFormat(props.values[index] || 0),
+				value: `${props.valueFormat(props.values[index] || 0)}${
+					total ? ` · ${Math.round(((Number(props.values[index]) || 0) / total) * 100)}%` : ""
+				}`,
 				color: palette[index % palette.length],
 			}));
 		});
@@ -281,7 +285,7 @@ export default {
 }
 .widget-chart__legend {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	grid-template-columns: 1fr;
 	gap: 8px 14px;
 	flex: 0 0 auto;
 	padding-top: 2px;

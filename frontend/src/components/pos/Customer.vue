@@ -1,18 +1,10 @@
 <template>
 	<div>
-		<div class="d-flex align-center">
-			<div v-if="showActions && !readonly" class="d-flex align-center mr-2">
-				<v-icon
-					class="customer-action-icon mr-2"
-					color="primary"
-					@click.stop="edit_customer"
-				>mdi-account-edit</v-icon>
-				<v-icon
-					class="customer-action-icon"
-					color="primary"
-					@click.stop="new_customer"
-				>mdi-account-plus</v-icon>
-			</div>
+		<div class="d-flex align-center pos-customer-row">
+			<!-- Decorative tile; only on the cart (the payment screen passes show-actions=false). -->
+			<span v-if="showActions" class="pos-customer-tile" aria-hidden="true">
+				<v-icon size="24">mdi-account-outline</v-icon>
+			</span>
 			<v-autocomplete
 				class="flex-grow-1"
 				density="compact"
@@ -71,6 +63,22 @@
 					</v-list-item>
 				</template>
 			</v-autocomplete>
+			<div v-if="showActions && !readonly" class="pos-customer-actions">
+				<v-btn
+					variant="outlined"
+					class="pos-customer-add"
+					prepend-icon="mdi-plus"
+					@click.stop="new_customer"
+				>{{ __("Add") }}</v-btn>
+				<v-btn
+					icon
+					variant="outlined"
+					class="pos-customer-edit"
+					:aria-label="__('Edit customer')"
+					:title="__('Edit customer')"
+					@click.stop="edit_customer"
+				><v-icon>mdi-pencil-outline</v-icon></v-btn>
+			</div>
 		</div>
 
 		<UpdateCustomer />
@@ -387,18 +395,58 @@ export default {
 </script>
 
 <style scoped>
-.customer-action-icon {
-	cursor: pointer;
-	transition: transform 0.15s ease, filter 0.15s ease, color 0.15s ease;
+.pos-customer-row {
+	gap: var(--pos-space-2);
 }
 
-.customer-action-icon:hover {
-	transform: scale(1.3);
-	color: rgb(var(--v-theme-primary)) !important;
-	filter: brightness(1.25) drop-shadow(0 0 4px rgba(var(--v-theme-primary), 0.45));
+/* Let the field shrink so the Add and Edit buttons never push the row wider than its panel. */
+.pos-customer-row :deep(.v-input) {
+	min-width: 0;
 }
 
-.customer-action-icon:active {
-	transform: scale(1.1);
+.pos-customer-tile {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 44px;
+	height: 44px;
+	border-radius: var(--pos-radius-md);
+	background: var(--pos-primary-tint);
+	color: var(--pos-primary-text);
+}
+
+.pos-customer-actions {
+	display: flex;
+	flex: 0 0 auto;
+	gap: var(--pos-space-2);
+}
+
+.pos-customer-add.v-btn,
+.pos-customer-edit.v-btn {
+	height: 44px;
+	min-width: 0;
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-md);
+	color: var(--pos-text);
+	background: var(--pos-surface);
+	text-transform: none;
+	letter-spacing: 0;
+	font-weight: 600;
+}
+
+.pos-customer-edit.v-btn {
+	width: 44px;
+}
+
+.pos-customer-add.v-btn:hover,
+.pos-customer-edit.v-btn:hover {
+	border-color: var(--pos-primary);
+}
+
+.pos-customer-add.v-btn:focus-visible,
+.pos-customer-edit.v-btn:focus-visible {
+	outline: 2px solid var(--pos-primary);
+	outline-offset: 2px;
 }
 </style>
