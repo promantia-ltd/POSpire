@@ -21,6 +21,8 @@
 							variant="outlined"
 							color="primary"
 							placeholder="Search by name, code, barcode, serial or batch number..."
+							:aria-label="__('Search products')"
+							append-inner-icon="mdi-barcode-scan"
 							bg-color="surface"
 							hide-details
 							v-model="debounce_search"
@@ -55,6 +57,54 @@
 						hide-details
 					></v-checkbox>
 				</v-col>
+					<v-col cols="12" class="pb-0 mb-2" v-if="items_group.length > 1">
+						<!--
+							Category chips. Presentation over the existing item-group filter:
+							a chip only sets `item_group` and calls search_onchange(), exactly
+							like the Items Group dropdown in the footer. Groups beyond the first
+							few go into the More menu.
+						-->
+						<div class="pos-chip-row" role="group" :aria-label="__('Item groups')">
+							<button
+								v-for="group in visibleGroups"
+								:key="group"
+								type="button"
+								class="pos-chip"
+								:class="{ 'pos-chip--active': item_group === group }"
+								:aria-pressed="item_group === group"
+								@click="select_group(group)"
+							>
+								<v-icon size="18" aria-hidden="true">{{ groupIcon(group) }}</v-icon>
+								<span>{{ groupTitle(group) }}</span>
+							</button>
+							<v-menu v-if="overflowGroups.length">
+								<template v-slot:activator="{ props }">
+									<button
+										v-bind="props"
+										type="button"
+										class="pos-chip pos-chip--more"
+										:class="{ 'pos-chip--active': overflowGroups.includes(item_group) }"
+									>
+										<span>{{ overflowGroups.includes(item_group) ? item_group : __("More") }}</span>
+										<v-icon size="18" aria-hidden="true">mdi-chevron-down</v-icon>
+									</button>
+								</template>
+								<v-list density="compact">
+									<v-list-item
+										v-for="group in overflowGroups"
+										:key="group"
+										:active="item_group === group"
+										@click="select_group(group)"
+									>
+										<template v-slot:prepend>
+											<v-icon size="18">{{ groupIcon(group) }}</v-icon>
+										</template>
+										<v-list-item-title>{{ group }}</v-list-item-title>
+									</v-list-item>
+								</v-list>
+							</v-menu>
+						</div>
+					</v-col>
 				<v-col cols="12" class="pt-0 mt-0">
 					<div fluid class="items enhanced-scrollbar" v-if="items_view == 'card'">
 						<!-- Empty State for Card View -->
@@ -87,107 +137,69 @@
 								Clear Search
 							</button>
 						</div>
-						<!-- Items Grid -->
-						<v-row
-							v-else
-							density="compact"
-							class="overflow-y-auto pa-2 items-grid-scroll"
-						>
-							<v-col
-								v-for="(item, idx) in filtered_items"
-								:key="idx"
-								xl="3"
-								lg="3"
-								md="4"
-								sm="6"
-								cols="6"
-								class="pa-2"
-							>
-								<v-card
-									hover
-									@click="add_item(item, idx)"
-									class="pospire-product-card hover-vibrant ripple-effect"
+							<!-- Items Grid -->
+							<div v-else class="pos-grid items-grid-scroll">
+								<div
+									v-for="(item, idx) in filtered_items"
+									:key="idx"
+									class="pos-product-card"
 									:class="{
-										'out-of-stock':
-											stockContextReliable && item.actual_qty <= 0,
+										'pos-product-card--out': stockContextReliable && item.actual_qty <= 0,
+										'pos-product-card--in-cart': cartQty[item.item_code] > 0,
 										'item-selected': selectedItemIdx === idx,
 									}"
+									role="button"
+									tabindex="0"
+									@click="add_item(item, idx)"
+									@keydown.enter.prevent="add_item(item, idx)"
+									@keydown.space.prevent="add_item(item, idx)"
 								>
-									<!-- 1:1 Square Image Container -->
-									<div class="pospire-product-image-wrapper">
-										<ItemImage
-											:src="item.image"
-											:aspect-ratio="1"
-											cover
-											class="pospire-product-image"
-										/>
+									<div class="pos-product-image">
+										<ItemImage :src="item.image" :aspect-ratio="4 / 3" cover />
 
 										<!--
-											Stock Badge Overlay. Rendered only when the
-											stock numbers came from a recent online fetch
-											(stockContextReliable). While offline /
-											degraded the displayed actual_qty is whatever
-											was last hydrated from cache and would lie
-											about every item being OUT, so we drop the
-											badge entirely rather than mislead the
-											cashier. The card itself is still tappable.
+											Stock pill. Rendered only when the stock numbers came from a
+											recent online fetch (stockContextReliable). While offline /
+											degraded the displayed actual_qty is whatever was last hydrated
+											from cache and would lie about every item being out of stock,
+											so we drop the pill entirely rather than mislead the cashier.
+											The card itself is still tappable.
 										-->
 										<div
 											v-if="stockContextReliable"
-											class="pospire-stock-badge"
-											:class="{
-												'badge-success': item.actual_qty > 5,
-												'badge-warning animate-pulse':
-													item.actual_qty > 0 && item.actual_qty <= 5,
-												'badge-error animate-heartbeat':
-													item.actual_qty <= 0,
-											}"
+											class="pos-stock-pill"
+											:class="stockTone(item.actual_qty)"
 										>
-											{{
-												item.actual_qty <= 0
-													? "OUT"
-													: item.actual_qty <= 5
-													? "LOW"
-													: "STOCK"
-											}}
+											<span class="pos-dot" aria-hidden="true"></span>
+											{{ stockLabel(item.actual_qty) }}
+										</div>
+
+										<!-- Added-to-cart state: persistent, never hover-only. -->
+										<div v-if="cartQty[item.item_code] > 0" class="pos-incart-badge">
+											<v-icon size="14" aria-hidden="true">mdi-cart-outline</v-icon>
+											{{ formatFloat(cartQty[item.item_code]) }}
 										</div>
 									</div>
 
-									<!-- Product Info -->
-									<div class="pospire-product-info">
-										<!-- HEADLINE TEXT: 16px Semibold -->
-										<div class="pospire-product-name" :title="item.item_name">
+									<div class="pos-product-info">
+										<div class="pos-product-name" :title="item.item_name">
 											{{ item.item_name }}
 										</div>
-
-										<!-- BODY TEXT: 14px Medium -->
-										<div class="pospire-product-price">
+										<div v-if="pos_profile.posa_display_item_code" class="pos-product-code">
+											{{ item.item_code }}
+										</div>
+										<div class="pos-product-price">
 											{{ currencySymbol(item.currency) || "" }}
 											{{ formatCurrency(item.rate) || 0 }}
 										</div>
-
-										<!-- SUPPORT TEXT: 12px Regular -->
-										<div
-											v-if="stockContextReliable"
-											class="pospire-product-stock"
-										>
-											<span
-												class="stock-dot"
-												:class="{
-													'dot-success': item.actual_qty > 5,
-													'dot-warning':
-														item.actual_qty > 0 &&
-														item.actual_qty <= 5,
-													'dot-error': item.actual_qty <= 0,
-												}"
-											></span>
+										<div v-if="stockContextReliable" class="pos-product-stock">
+											<span class="pos-dot" :class="stockTone(item.actual_qty)" aria-hidden="true"></span>
 											{{ formatFloat(item.actual_qty) || 0 }}
 											{{ item.stock_uom || "" }}
 										</div>
 									</div>
-								</v-card>
-							</v-col>
-						</v-row>
+								</div>
+							</div>
 					</div>
 					<div fluid class="items enhanced-scrollbar" v-if="items_view == 'list'">
 						<!-- Empty State for List View -->
@@ -278,11 +290,12 @@
 				</v-col>
 			</v-row>
 		</v-card>
-		<v-card class="enhanced-controls mb-0 pos-footer-section" elevation="2">
-			<v-row no-gutters align="center" justify="center" class="pa-1 mt-2">
-				<v-col cols="12" class="mb-2">
+			<v-card class="enhanced-controls mb-0 pos-footer-section" elevation="0">
+				<div class="pos-footer-row">
 					<v-select
-						:items="items_group"
+						:items="itemGroupOptions"
+						item-title="title"
+						item-value="value"
 						:label="__('Items Group')"
 						density="compact"
 						variant="outlined"
@@ -290,85 +303,68 @@
 						v-model="item_group"
 						v-on:update:model-value="search_onchange"
 						prepend-inner-icon="mdi-tag-outline"
-						color="grey-darken-2"
+						color="primary"
+						class="pos-footer-select"
+					></v-select>
+
+					<div class="pos-seg" role="group" :aria-label="__('Item view')">
+						<button
+							type="button"
+							class="pos-seg__btn"
+							:class="{ 'pos-seg__btn--active': items_view === 'card' }"
+							:aria-pressed="items_view === 'card'"
+							:title="__('Card')"
+							@click="items_view = 'card'"
+						>
+							<v-icon size="18" aria-hidden="true">mdi-view-grid-outline</v-icon>
+							<span class="enhanced-btn-label">{{ __("Card") }}</span>
+						</button>
+						<button
+							type="button"
+							class="pos-seg__btn"
+							:class="{ 'pos-seg__btn--active': items_view === 'list' }"
+							:aria-pressed="items_view === 'list'"
+							:title="__('List')"
+							@click="items_view = 'list'"
+						>
+							<v-icon size="18" aria-hidden="true">mdi-format-list-bulleted</v-icon>
+							<span class="enhanced-btn-label">{{ __("List") }}</span>
+						</button>
+					</div>
+
+					<v-btn
+						variant="flat"
+						@click="show_coupons"
+						class="pos-footer-btn"
+						prepend-icon="mdi-ticket-percent-outline"
 					>
-						<template v-slot:selection="{ item }">
-							<v-chip size="small" variant="tonal" class="pospire-chip-neutral">
-								{{ item.title }}
-							</v-chip>
-						</template>
-					</v-select>
-				</v-col>
+						<v-badge
+							:content="couponsCount"
+							color="success"
+							:model-value="couponsCount > 0"
+							inline
+						>
+							<span class="enhanced-btn-label">{{ __("Coupons") }}</span>
+						</v-badge>
+					</v-btn>
 
-				<!-- Enhanced Controls Row -->
-				<v-col cols="12">
-					<v-row
-						no-gutters
-						align="center"
-						class="enhanced-bottom-controls flex-nowrap pr-4"
+					<v-btn
+						variant="flat"
+						@click="show_offers"
+						class="pos-footer-btn"
+						prepend-icon="mdi-sale"
 					>
-						<v-col cols="4">
-							<div class="pospire-view-toggle">
-								<button
-									class="btn-toggle"
-									:class="{ active: items_view === 'list' }"
-									@click="items_view = 'list'"
-								>
-									<v-icon size="16">mdi-format-list-bulleted</v-icon>
-									<span class="enhanced-btn-label">{{ __("List") }}</span>
-								</button>
-								<button
-									class="btn-toggle"
-									:class="{ active: items_view === 'card' }"
-									@click="items_view = 'card'"
-								>
-									<v-icon size="16">mdi-view-grid-outline</v-icon>
-									<span class="enhanced-btn-label">{{ __("Card") }}</span>
-								</button>
-							</div>
-						</v-col>
-
-						<v-col cols="4">
-							<v-btn
-								block
-								variant="flat"
-								@click="show_coupons"
-								class="btn-secondary"
-								prepend-icon="mdi-ticket-percent-outline"
-							>
-								<v-badge
-									:content="couponsCount"
-									color="success"
-									:model-value="couponsCount > 0"
-									inline
-								>
-									<span class="enhanced-btn-label">{{ __("Coupons") }}</span>
-								</v-badge>
-							</v-btn>
-						</v-col>
-
-						<v-col cols="4">
-							<v-btn
-								block
-								variant="flat"
-								@click="show_offers"
-								class="btn-secondary"
-								prepend-icon="mdi-sale"
-							>
-								<v-badge
-									:content="`${offersCount}/${appliedOffersCount}`"
-									color="success"
-									:model-value="offersCount > 0"
-									inline
-								>
-									<span class="enhanced-btn-label">{{ __("Offers") }}</span>
-								</v-badge>
-							</v-btn>
-						</v-col>
-					</v-row>
-				</v-col>
-			</v-row>
-		</v-card>
+						<v-badge
+							:content="`${offersCount}/${appliedOffersCount}`"
+							color="success"
+							:model-value="offersCount > 0"
+							inline
+						>
+							<span class="enhanced-btn-label">{{ __("Offers") }}</span>
+						</v-badge>
+					</v-btn>
+				</div>
+			</v-card>
 	</div>
 </template>
 
@@ -384,6 +380,24 @@ import _ from "lodash";
 import onScan from "onscan.js";
 import ItemImage from "./ItemImage.vue";
 import busListeners from "@/utils/busListeners";
+// Stock at or below this many units reads as "Low Stock" (unchanged from the
+// previous OUT / LOW / STOCK badges).
+const LOW_STOCK_QTY = 5;
+// "All Items" plus the first four groups show as chips; the rest go into More.
+const MAX_VISIBLE_GROUPS = 5;
+// Keyword -> icon for category chips. First match wins.
+const GROUP_ICONS = [
+	[["shirt", "tee", "top"], "mdi-tshirt-crew-outline"],
+	[["pant", "trouser", "jean", "bottom"], "mdi-hanger"],
+	[["footwear", "shoe", "sandal"], "mdi-shoe-sneaker"],
+	[["bag"], "mdi-bag-personal-outline"],
+	[["accessor", "cap", "hat", "watch"], "mdi-hat-fedora"],
+	[["women", "woman", "ladies"], "mdi-human-female"],
+	[["men", "man", "gents"], "mdi-human-male"],
+	[["kid", "child", "boy", "girl", "baby"], "mdi-human-child"],
+	[["home", "living", "towel", "bed"], "mdi-home-outline"],
+];
+
 export default {
 	mixins: [format, busListeners],
 	components: { ItemImage },
@@ -445,6 +459,9 @@ export default {
 		qty: 1,
 		selectedItemIdx: null,
 		selectedListItemCode: null,
+		// item_code -> quantity currently in the cart. Fed by the cart through
+		// the `cart_qty_changed` bus event; empty until the cart reports.
+		cartQty: {},
 	}),
 
 	watch: {
@@ -1176,6 +1193,40 @@ export default {
 			this.$refs.debounce_search?.focus();
 		},
 
+		// ---- redesigned catalog helpers (presentation only) ----
+
+		/** Stock at or below this many units reads as "Low Stock". */
+		stockTone(qty) {
+			if (qty <= 0) return "pos-tone--out";
+			if (qty <= LOW_STOCK_QTY) return "pos-tone--low";
+			return "pos-tone--ok";
+		},
+		stockLabel(qty) {
+			if (qty <= 0) return __("Out of Stock");
+			if (qty <= LOW_STOCK_QTY) return __("Low Stock");
+			return __("In Stock");
+		},
+		groupTitle(group) {
+			return group === "ALL" ? __("All Items") : group;
+		},
+		/**
+		 * Icon for a category chip. Item groups carry no icon data, so this is a
+		 * small keyword lookup with a generic fallback. Unknown names are fine.
+		 */
+		groupIcon(group) {
+			if (group === "ALL") return "mdi-view-grid-outline";
+			const name = String(group).toLowerCase();
+			const match = GROUP_ICONS.find(([keywords]) =>
+				keywords.some((k) => name.includes(k)),
+			);
+			return match ? match[1] : "mdi-tag-outline";
+		},
+		/** Same effect as picking the group in the footer dropdown. */
+		select_group(group) {
+			this.item_group = group;
+			this.search_onchange();
+		},
+
 		getStockColorClass(qty) {
 			if (qty <= 0) return "text-red-darken-2";
 			if (qty <= 5) return "text-orange-darken-2";
@@ -1191,6 +1242,17 @@ export default {
 	},
 
 	computed: {
+		/** First few groups show as chips; the rest go into the More menu. */
+		visibleGroups() {
+			return this.items_group.slice(0, MAX_VISIBLE_GROUPS);
+		},
+		overflowGroups() {
+			return this.items_group.slice(MAX_VISIBLE_GROUPS);
+		},
+		/** Options for the footer Items Group dropdown ("ALL" reads "All Items"). */
+		itemGroupOptions() {
+			return this.items_group.map((g) => ({ title: this.groupTitle(g), value: g }));
+		},
 		/**
 		 * True when the displayed actual_qty on items is from a
 		 * recent online fetch and can be trusted enough to render the
@@ -1365,6 +1427,10 @@ export default {
 		this.onBus("update_customer", (data) => {
 			this.customer = data;
 		});
+		// The cart publishes { item_code: qty } so cards can show an added state.
+		this.onBus("cart_qty_changed", (data) => {
+			this.cartQty = data || {};
+		});
 
 		// Master-data invalidation: Pos.vue emits refresh_items when a
 		// backend change (Item disabled, price updated, etc.) requires the
@@ -1472,8 +1538,12 @@ export default {
 
 .enhanced-search-wrapper {
 	position: relative;
-	background: var(--pospire-surface);
-	border-radius: var(--pospire-input-border-radius);
+	background: var(--pos-surface);
+	border-radius: var(--pos-radius-md);
+}
+
+.enhanced-search-field {
+	--v-field-border-radius: var(--pos-radius-md);
 }
 
 .enhanced-search-icon {
@@ -1541,139 +1611,282 @@ export default {
 	box-shadow: 0 8px 25px rgba(59, 130, 246, 0.25);
 }
 
-/* Product Card */
-.pospire-product-card {
-	background: var(--pospire-clean-white);
-	border: 1px solid var(--pospire-border-gray);
-	border-radius: var(--pospire-radius-lg);
+/* ==========================================================================
+   Redesigned catalog (spec sections 3.2 and 5). New class names are used on
+   purpose: the old .pospire-product-* / .btn-* classes carry !important rules
+   in the shared global stylesheet that other screens still rely on.
+   ========================================================================== */
+
+/* Category chips */
+.pos-chip-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--pos-space-2);
+}
+
+.pos-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 var(--pos-space-3);
+	background: var(--pos-surface);
+	color: var(--pos-text);
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-md);
+	font-family: var(--pos-font-family);
+	font-size: var(--pos-font-body);
+	font-weight: 500;
+	line-height: 1;
 	cursor: pointer;
-	transition: all 0.2s ease;
+	transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.pos-chip:hover {
+	border-color: var(--pos-primary);
+}
+
+.pos-chip:focus-visible {
+	outline: 2px solid var(--pos-primary);
+	outline-offset: 2px;
+}
+
+.pos-chip--active {
+	background: var(--pos-primary-tint);
+	border-color: var(--pos-primary);
+	color: var(--pos-text);
+	font-weight: 600;
+}
+
+.pos-chip--active .v-icon {
+	color: var(--pos-primary-text);
+}
+
+/* Product grid and card */
+.pos-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	/*
+	 * Rows size to their content. Without this the cards (overflow: hidden)
+	 * have a zero automatic minimum height, and inside a fixed-height scroll
+	 * container the grid splits the container height across every row, which
+	 * squashed each card to a thin strip.
+	 */
+	grid-auto-rows: max-content;
+	gap: var(--pos-space-3);
+	align-content: start;
+	padding: var(--pos-space-1);
+}
+
+.pos-product-card {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	background: var(--pos-surface);
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-md);
+	box-shadow: var(--pos-shadow-sm);
+	cursor: pointer;
 	overflow: hidden;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.pospire-product-card:hover {
-	transform: translateY(-2px);
-	box-shadow: var(--pospire-shadow-md);
-	border-color: var(--pospire-vibrant-teal);
+.pos-product-card:hover {
+	border-color: var(--pos-primary);
+	box-shadow: var(--pos-shadow-md);
 }
 
-.pospire-product-card.out-of-stock {
+.pos-product-card:focus-visible {
+	outline: 2px solid var(--pos-primary);
+	outline-offset: 2px;
+}
+
+.pos-product-card--in-cart {
+	border-color: var(--pos-primary);
+	box-shadow: 0 0 0 1px var(--pos-primary);
+}
+
+.pos-product-card--out {
 	opacity: 0.6;
 	cursor: not-allowed;
 }
 
-/* Product Image */
-.pospire-product-image-wrapper {
+.pos-product-image {
 	position: relative;
 	width: 100%;
-	aspect-ratio: 1;
-	background: var(--pospire-light-gray);
+	aspect-ratio: 4 / 3;
+	background: var(--pos-bg);
 }
 
-.pospire-product-image {
-	width: 100%;
-	height: 100%;
+/* Stock tone drives the dot (and the pill outline) in both the pill and the stock line. */
+.pos-tone--ok {
+	--pos-tone: var(--pos-success);
 }
 
-/* Stock Badge */
-.pospire-stock-badge {
+.pos-tone--low {
+	--pos-tone: var(--pos-warning);
+}
+
+.pos-tone--out {
+	--pos-tone: var(--pos-danger);
+}
+
+.pos-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--pos-tone, var(--pos-text-secondary));
+	flex-shrink: 0;
+}
+
+.pos-stock-pill {
 	position: absolute;
-	top: 8px;
-	right: 8px;
-	padding: 4px 10px;
+	top: var(--pos-space-2);
+	right: var(--pos-space-2);
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	padding: 0 10px;
 	border-radius: 12px;
-	font: var(--pospire-font-support);
+	border: 1px solid var(--pos-tone, var(--pos-border));
+	background: var(--pos-surface);
+	color: var(--pos-text);
+	font-size: var(--pos-font-meta);
+	font-weight: 600;
+	box-shadow: var(--pos-shadow-sm);
+}
+
+.pos-incart-badge {
+	position: absolute;
+	top: var(--pos-space-2);
+	left: var(--pos-space-2);
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: 24px;
+	padding: 0 var(--pos-space-2);
+	border-radius: 12px;
+	background: var(--pos-primary-pressed);
+	color: var(--pos-on-primary);
+	font-size: var(--pos-font-meta);
 	font-weight: 700;
-	color: var(--pospire-clean-white);
-	text-transform: uppercase;
-	letter-spacing: 0.5px;
 }
 
-.badge-success {
-	background: var(--pospire-grass-green) !important;
-}
-
-.badge-warning {
-	background: var(--pospire-safety-amber) !important;
-}
-
-.badge-error {
-	background: var(--pospire-vivid-red) !important;
-}
-
-/* Product Info */
-.pospire-product-info {
-	padding: var(--pospire-spacing-md);
+.pos-product-info {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: 2px;
+	padding: var(--pos-space-3);
 }
 
-/* Product Name */
-.pospire-product-name {
-	font: var(--pospire-font-headline);
-	color: var(--pospire-deep-slate);
+.pos-product-name {
+	font-size: var(--pos-font-product-name);
+	font-weight: 600;
 	line-height: 1.3;
+	color: var(--pos-text);
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
 	-webkit-box-orient: vertical;
 	overflow: hidden;
-	min-height: 41px; /* 2 lines */
+	min-height: 2.6em; /* keeps one- and two-line names the same height */
 }
 
-/* Product Price */
-.pospire-product-price {
-	font: var(--pospire-font-body-medium);
-	color: var(--pospire-vibrant-teal);
+.pos-product-code {
+	font-size: var(--pos-font-meta);
+	color: var(--pos-text-secondary);
+}
+
+.pos-product-price {
+	margin-top: var(--pos-space-1);
+	font-size: var(--pos-font-price);
+	font-weight: 700;
+	color: var(--pos-primary-text);
+}
+
+.pos-product-stock {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--pos-font-meta);
+	color: var(--pos-text-secondary);
 }
 
 .item-rate-text {
 	color: var(--pospire-text-primary);
 }
 
-/* Product Stock */
-.pospire-product-stock {
-	font: var(--pospire-font-support);
-	color: var(--pospire-text-secondary);
+/* Footer controls: one row, wrapping on narrow panels */
+.enhanced-items-container .enhanced-controls.pos-footer-section {
+	padding: var(--pos-space-3) !important;
+	background: var(--pos-surface) !important;
+	border: 1px solid var(--pos-border) !important;
+	border-radius: var(--pos-radius-lg) !important;
+	box-shadow: var(--pos-shadow-sm) !important;
+}
+
+.pos-footer-row {
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--pos-space-2);
+}
+
+.pos-footer-select {
+	flex: 1 1 170px;
+	min-width: 150px;
+}
+
+.pos-seg {
+	display: inline-flex;
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-md);
+	overflow: hidden;
+	background: var(--pos-surface);
+}
+
+.pos-seg__btn {
+	display: inline-flex;
 	align-items: center;
 	gap: 6px;
+	height: var(--pos-btn-height);
+	padding: 0 var(--pos-space-3);
+	border: 0;
+	background: transparent;
+	color: var(--pos-text);
+	font-family: var(--pos-font-family);
+	font-size: var(--pos-font-body);
+	font-weight: 500;
+	cursor: pointer;
 }
 
-.stock-dot {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	flex-shrink: 0;
+.pos-seg__btn--active {
+	background: var(--pos-primary-tint);
+	color: var(--pos-text);
+	font-weight: 600;
 }
 
-.dot-success {
-	background: var(--pospire-grass-green) !important;
+.pos-seg__btn:focus-visible {
+	outline: 2px solid var(--pos-primary);
+	outline-offset: -2px;
 }
 
-.dot-warning {
-	background: var(--pospire-safety-amber) !important;
+.pos-footer-btn.v-btn {
+	height: var(--pos-btn-height);
+	min-width: 0;
+	padding: 0 var(--pos-space-3);
+	background: var(--pos-surface);
+	color: var(--pos-text);
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-md);
+	box-shadow: none;
+	text-transform: none;
+	letter-spacing: 0;
+	font-weight: 500;
 }
 
-.dot-error {
-	background: var(--pospire-vivid-red) !important;
-}
-
-.enhanced-controls {
-	background: var(--itemselect-color-bg-card);
-	border-radius: 12px;
-	border: 1px solid var(--itemselect-color-bg-empty);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-}
-
-/* View Toggle */
-.pospire-view-toggle {
-	display: flex;
-	background: var(--pospire-light-gray);
-	border-radius: var(--pospire-radius-sm);
-	padding: 4px;
-	width: 100%;
-	gap: 4px;
+.pos-footer-btn.v-btn:hover {
+	border-color: var(--pos-primary);
 }
 
 .enhanced-action-btn {
@@ -1719,7 +1932,30 @@ export default {
 	}
 }
 
-.enhanced-bottom-controls {
-	gap: 0.5rem;
+
+/* Tablet: narrower cards keep the catalog at two or more columns in a slim pane. */
+@media (max-width: 1199px) {
+	.pos-grid {
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		gap: var(--pos-space-2);
+	}
+}
+
+/* Compact: category chips become one horizontally scrollable row; footer buttons shrink to icons. */
+@media (max-width: 767px) {
+	.pos-chip-row {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: thin;
+		padding-bottom: var(--pos-space-1);
+	}
+
+	.pos-chip {
+		flex: 0 0 auto;
+	}
+
+	.pos-footer-btn.v-btn {
+		min-width: var(--pos-btn-height);
+	}
 }
 </style>

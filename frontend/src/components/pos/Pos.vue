@@ -1610,4 +1610,31 @@ export default {
 	flex-direction: column;
 	overflow: hidden;
 }
+
+/*
+ * Compact (< 768px): the two panes stack. The page scrolls and each pane gets
+ * a fixed viewport share, so the inner lists keep their own scrollbars.
+ */
+@media (max-width: 767px) {
+	.pos-page {
+		height: auto;
+		max-height: none;
+		overflow-y: auto;
+	}
+
+	.itemselector-section {
+		height: auto !important;
+		max-height: none !important;
+		overflow: visible;
+	}
+
+	.pos,
+	.invoice-section {
+		height: 88dvh;
+		max-height: 88dvh;
+		flex: 0 0 100%;
+		max-width: 100%;
+		padding-right: 12px !important;
+	}
+}
 </style>

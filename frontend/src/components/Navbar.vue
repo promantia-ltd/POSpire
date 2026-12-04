@@ -1,28 +1,14 @@
 <template>
   <nav>
-    <v-app-bar height="72" class="modern-header" elevation="1">
-      <v-app-bar-nav-icon @click.stop="drawer = !drawer" class="modern-nav-icon"></v-app-bar-nav-icon>
+    <v-app-bar :height="64" class="modern-header" elevation="0">
+      <v-app-bar-nav-icon @click.stop="drawer = !drawer" class="modern-nav-icon" :aria-label="__('Open navigation menu')"></v-app-bar-nav-icon>
       <!-- Presentational only: v-toolbar-title is flex:1, so a click handler here covers the whole empty app-bar strip. -->
       <v-toolbar-title class="stylish-brand">
-        <div class="brand-container-modern hover-vibrant">
-          <!-- Client branding (left) -->
-          <div class="client-brand-section">
-            <div class="brand-icon" v-if="company_img && company_img !== '/assets/erpnext/images/erpnext-logo.svg'">
-              <v-avatar size="36" class="client-logo">
-                <v-img :src="company_img"></v-img>
-              </v-avatar>
-            </div>
-            <span class="client-brand-name">{{ company }}</span>
-          </div>
-
-          <!-- Divider -->
-          <div class="brand-divider"></div>
-
-          <!-- POSpire branding (right) -->
+        <div class="brand-container-modern">
+          <!-- POSpire branding (first) -->
           <div class="pospire-brand-section">
-            <span class="powered-by-text">Powered by</span>
             <div class="pospire-logo-animated">
-              <svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" class="pospire-icon">
+              <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" class="pospire-icon" aria-hidden="true">
                 <rect x="4" y="8" width="20" height="14" rx="3" fill="#34495E"/>
                 <rect x="7" y="11" width="10" height="3" rx="1.5" fill="#00BCD4"/>
                 <circle cx="8.5" cy="17.5" r="1" fill="#E2E8F0"/>
@@ -42,84 +28,111 @@
               </span>
             </div>
           </div>
+
+          <!-- Divider -->
+          <div class="brand-divider"></div>
+
+          <!-- Client branding -->
+          <div class="client-brand-section">
+            <div class="brand-icon" v-if="company_img && company_img !== '/assets/erpnext/images/erpnext-logo.svg'">
+              <v-avatar size="32" class="client-logo">
+                <v-img :src="company_img"></v-img>
+              </v-avatar>
+            </div>
+            <v-icon v-else class="client-store-icon" size="24" aria-hidden="true">mdi-storefront-outline</v-icon>
+            <span class="client-brand-name">{{ company }}</span>
+          </div>
         </div>
       </v-toolbar-title>
 
       <v-spacer></v-spacer>
       <!--
-        Offline pending-sync badge. Hidden when queuedCount === 0. Reads
-        from @/stores/outbox (Pinia reactive facade over Dexie liveQuery).
-        Clickable: emits `open-reconciliation` so the parent can route to the
-        OfflineSyncStatus dialog. That dialog is fully read-only — it
-        shows handed-off entries (with their server OSR-... IDs so the
-        cashier can give one to a manager), local rows still awaiting
-        handoff, and rows currently in flight. Recovery actions
-        (Retry / Void) live in Desk for Sales Manager / System Manager.
+        Status cluster. Each chip pairs an icon with text (never colour alone).
+        Reads from @/stores/outbox (Pinia reactive facade over Dexie liveQuery):
+          - Syncing: rows currently being POSTed (inFlightCount)
+          - Pending: rows waiting for their turn or a retry (pendingCount)
+          - Sync failed: rows whose in-line handoff failed and still need to
+            reach the server (needsReviewCount)
+        All three are hidden at zero, so the steady-state online path shows
+        only the connectivity chip. Each is clickable and emits
+        `open-reconciliation` so the parent can route to the OfflineSyncStatus
+        dialog. That dialog is fully read-only: it shows handed-off entries
+        (with their server OSR-... IDs so the cashier can give one to a
+        manager), local rows still awaiting handoff, and rows in flight.
+        Recovery actions (Retry / Void) live in Desk for Sales Manager /
+        System Manager.
       -->
-      <div v-if="queuedCount > 0" class="sync-badge-wrapper">
-        <v-chip class="sync-badge" variant="tonal" color="warning" size="small" clickable
+      <div class="status-cluster">
+        <v-chip v-if="inFlightCount > 0" class="status-chip" variant="tonal" color="info" size="small" clickable
           :title="__('Tap to view pending and review queue')" @click="$emit('open-reconciliation')">
-          <v-icon start size="small">mdi-cloud-sync-outline</v-icon>
-          {{ queuedCount }} {{ __('pending') }}
+          <v-icon start size="small" class="status-chip__spin">mdi-sync</v-icon>
+          <span class="status-chip__text">{{ inFlightCount === 1 ? __('Syncing 1 transaction…') : __('Syncing {0} transactions…', [inFlightCount]) }}</span>
         </v-chip>
-      </div>
-      <!--
-        Compact inline connectivity pill. Sits next to the profile chip so the
-        cashier has an always-visible status indicator even when the wide
-        OfflineBanner subtitle is clipped on narrow viewports. Online state is
-        rendered as a quiet green dot (no text); offline / degraded states get
-        labels so they read at a glance. Click is wired to the same
-        reconciliation workspace the badge below uses.
-      -->
-      <div class="connectivity-pill-wrapper">
+        <v-chip v-if="pendingCount > 0" class="status-chip" variant="tonal" color="warning" size="small" clickable
+          :title="__('Tap to view pending and review queue')" @click="$emit('open-reconciliation')">
+          <v-icon start size="small">mdi-cloud-upload-outline</v-icon>
+          {{ pendingCount }}<span class="status-chip__text">&nbsp;{{ __('Pending') }}</span>
+        </v-chip>
+        <v-chip v-if="needsReviewCount > 0" class="status-chip" variant="tonal" color="error" size="small" clickable
+          :title="__('Some sales could not be sent yet. Tap to review')" @click="$emit('open-reconciliation')">
+          <v-icon start size="small">mdi-alert-circle-outline</v-icon>
+          {{ needsReviewCount }}<span class="status-chip__text">&nbsp;{{ __('Sync failed') }}</span>
+        </v-chip>
+        <!--
+          Connectivity chip. Always visible so the cashier has an at-a-glance
+          indicator even when the wide OfflineBanner subtitle is clipped on
+          narrow viewports.
+        -->
         <v-chip
           v-if="connectionQuality === 'offline'"
-          class="connectivity-pill"
+          class="status-chip"
           variant="tonal"
           color="error"
           size="small"
           :title="__('You are offline. Sales continue locally')"
         >
-          <v-icon start size="small">mdi-cloud-off-outline</v-icon>
-          {{ __('Offline') }}
+          <v-icon start size="small">mdi-wifi-off</v-icon>
+          <span class="status-chip__text">{{ __('Offline') }}</span>
         </v-chip>
         <v-chip
           v-else-if="connectionQuality === 'degraded'"
-          class="connectivity-pill"
+          class="status-chip"
           variant="tonal"
           color="warning"
           size="small"
           :title="__('Connectivity unstable. Saving locally')"
         >
-          <v-icon start size="small">mdi-access-point-network-off</v-icon>
-          {{ __('Unstable') }}
+          <v-icon start size="small">mdi-wifi-alert</v-icon>
+          <span class="status-chip__text">{{ __('Unstable') }}</span>
         </v-chip>
         <v-chip
           v-else
-          class="connectivity-pill connectivity-pill--online"
+          class="status-chip"
           variant="tonal"
           color="success"
           size="small"
           :title="__('Online')"
         >
-          <v-icon start size="small">mdi-check-circle-outline</v-icon>
-          {{ __('Online') }}
+          <v-icon start size="small">mdi-wifi</v-icon>
+          <span class="status-chip__text">{{ __('Online') }}</span>
         </v-chip>
       </div>
       <div class="theme-toggle-wrapper">
         <ThemeToggle />
       </div>
+      <!-- Terminal / POS profile. Display only: switching profiles is not part of this screen. -->
       <div class="user-info">
-        <v-chip class="user-chip pospire-chip-neutral" variant="tonal" color="grey-darken-2">
-          <v-icon start size="small">mdi-account-circle</v-icon>
+        <v-chip class="terminal-chip" variant="outlined" :title="__('POS profile')">
+          <v-icon start size="small">mdi-monitor</v-icon>
           {{ pos_profile.name || 'User' }}
         </v-chip>
       </div>
       <div class="text-center">
         <v-menu>
           <template v-slot:activator="{ props }">
-            <v-btn class="menu-button" variant="text" v-bind="props">
-              <v-icon>mdi-dots-vertical</v-icon>
+            <v-btn class="menu-button avatar-button" variant="text" v-bind="props" :aria-label="__('Open user menu')">
+              <span class="avatar-circle"><v-icon size="20">mdi-account-outline</v-icon></span>
+              <v-icon size="18" class="avatar-chevron">mdi-chevron-down</v-icon>
             </v-btn>
           </template>
           <v-card class="mx-auto" max-width="300">
@@ -261,17 +274,18 @@ export default {
   mixins: [hardwareUtils, busListeners],
   emits: ["changePage", "open-reconciliation"],
   setup() {
-    // Surfaces the outbox depth on the navbar (pending + in-flight). Hidden
-    // in the template when queuedCount is 0 so the navbar is unchanged in
-    // the steady-state online path.
+    // Surfaces the outbox state on the navbar as three separate chips:
+    // syncing (in flight), pending (waiting / retrying) and sync failed
+    // (needs review). Each is hidden in the template at zero, so the navbar
+    // is unchanged in the steady-state online path.
     const outbox = useOutboxStore();
-    const { queuedCount } = storeToRefs(outbox);
+    const { pendingCount, inFlightCount, needsReviewCount } = storeToRefs(outbox);
     // Compact inline status pill — separate from the full-width OfflineBanner
     // so cashiers always have an at-a-glance indicator in the navbar even on
     // narrow viewports where the banner subtitle gets ellipsised.
     const connectivity = useConnectivityStore();
     const { connectionQuality } = storeToRefs(connectivity);
-    return { queuedCount, connectionQuality };
+    return { pendingCount, inFlightCount, needsReviewCount, connectionQuality };
   },
   data() {
     return {
@@ -463,13 +477,11 @@ export default {
 <style scoped>
 /* Header Styles */
 .modern-header {
-  background: var(--pospire-navbar-bg) !important;
-  border-bottom: 1px solid var(--pospire-border) !important;
-  backdrop-filter: blur(10px);
-  padding: 0 1rem 0 0;
-  height: 72px;
-  max-height: 72px;
-  ;
+  background: var(--pos-surface) !important;
+  border-bottom: 1px solid var(--pos-border) !important;
+  padding: 0 var(--pos-space-4) 0 0;
+  height: var(--pos-header-height);
+  max-height: var(--pos-header-height);
 }
 
 .modern-nav-icon {
@@ -482,6 +494,12 @@ export default {
 .modern-nav-icon:hover {
   background-color: var(--pospire-hover-bg) !important;
   color: var(--pospire-text-main) !important;
+}
+
+.modern-nav-icon:focus-visible,
+.avatar-button:focus-visible {
+  outline: 2px solid var(--pos-primary);
+  outline-offset: 2px;
 }
 
 /* Brand Title */
@@ -506,20 +524,11 @@ export default {
 .brand-container-modern {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 16px;
-  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 8%, transparent);
-  border-radius: 10px;
-  border: 1px solid rgba(0, 188, 212, 0.15);
-  transition: all 0.3s ease;
+  gap: var(--pos-space-3);
+  padding: 0 var(--pos-space-2);
   max-width: 100%;
   flex-shrink: 1;
   min-width: 0;
-}
-
-.brand-container-modern:hover {
-  background: linear-gradient(135deg, rgba(0, 188, 212, 0.12) 0%, rgba(52, 73, 94, 0.08) 100%);
-  border-color: rgba(0, 188, 212, 0.25);
 }
 
 .brand-icon {
@@ -550,11 +559,15 @@ export default {
   flex-shrink: 1;
 }
 
+.client-store-icon {
+  color: var(--pos-primary-text) !important;
+}
+
 .client-brand-name {
   font-family: 'Inter', sans-serif;
-  font-size: 1.35rem;
+  font-size: var(--pos-font-title);
   font-weight: 600;
-  color: var(--pospire-text-primary);
+  color: var(--pos-text);
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -569,9 +582,9 @@ export default {
 
 .brand-divider {
   width: 1px;
-  height: 28px;
-  background: linear-gradient(180deg, transparent, var(--pospire-border), transparent);
-  margin: 0 12px;
+  height: 32px;
+  background: var(--pos-border);
+  margin: 0 var(--pos-space-2);
 }
 
 /* POSpire branding section */
@@ -580,14 +593,6 @@ export default {
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-}
-
-.powered-by-text {
-  font-size: 0.6rem;
-  color: var(--pospire-text-faint);
-  font-weight: 500;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
 }
 
 .pospire-logo-animated {
@@ -611,23 +616,18 @@ export default {
 
 .pospire-pos {
   font-family: 'Inter', sans-serif;
-  font-size: 0.9rem;
+  font-size: 1.375rem;
   font-weight: 700;
-  color: var(--pospire-text-primary);
+  color: var(--pos-text);
   letter-spacing: -0.3px;
 }
 
 .pospire-pire {
   font-family: 'Inter', sans-serif;
-  font-size: 0.9rem;
+  font-size: 1.375rem;
   font-weight: 500;
-  color: var(--pospire-text-muted);
+  color: var(--pos-primary-text);
   letter-spacing: -0.2px;
-  transition: color 0.3s ease;
-}
-
-.pospire-brand-section:hover .pospire-pire {
-  color: #00BCD4;
 }
 
 /* Pulse animation for POSpire checkmark circle */
@@ -645,22 +645,6 @@ export default {
     opacity: 0.7;
     transform: scale(1.15);
   }
-}
-
-/* Shimmer effect on hover */
-.pospire-brand-section::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(0, 188, 212, 0.1), transparent);
-  transition: left 0.5s ease;
-}
-
-.pospire-brand-section:hover::after {
-  left: 100%;
 }
 
 .pospire-brand-section {
@@ -787,28 +771,27 @@ export default {
   align-items: center;
 }
 
-.sync-badge-wrapper {
-  margin-right: 10px;
+.status-cluster {
+  margin-right: var(--pos-space-3);
   height: 100%;
   display: flex;
   align-items: center;
+  gap: var(--pos-space-2);
 }
 
-.sync-badge {
+.status-chip.v-chip {
+  height: 32px;
+  padding: 0 var(--pos-space-3);
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.3px;
 }
 
-.connectivity-pill-wrapper {
-  margin-right: 10px;
-  height: 100%;
-  display: flex;
-  align-items: center;
+.status-chip__spin {
+  animation: pos-status-spin 1.2s linear infinite;
 }
 
-.connectivity-pill {
-  font-weight: 600;
-  letter-spacing: 0.3px;
+@keyframes pos-status-spin {
+  to { transform: rotate(360deg); }
 }
 
 .theme-toggle-wrapper {
@@ -818,19 +801,34 @@ export default {
   align-items: center;
 }
 
-/*
- * Online pill is intentionally low-key: same chip shape as offline/degraded
- * for layout stability (no jumping when the network flaps), but muted so it
- * doesn't distract during the steady-state happy path.
- */
-.connectivity-pill--online {
-  opacity: 0.7;
+.terminal-chip.v-chip {
+  height: var(--pos-btn-height);
+  padding: 0 var(--pos-space-3);
+  font-weight: 500;
+  color: var(--pos-text);
+  border: 1px solid var(--pos-border) !important;
+  border-radius: var(--pos-radius-md);
 }
 
-.user-chip {
+.avatar-button.v-btn {
+  width: auto !important;
+  min-width: 0;
+  padding: 0 6px !important;
+}
+
+.avatar-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
   height: 36px;
-  font-weight: 500;
-  border-radius: 18px;
+  border-radius: 50%;
+  background: var(--pos-primary-tint);
+  color: var(--pos-primary-text);
+}
+
+.avatar-chevron {
+  margin-left: 2px;
 }
 
 .menu-button {
@@ -984,12 +982,11 @@ export default {
 @media (max-width: 1200px) {
   .client-brand-name {
     max-width: 220px;
-    font-size: 1.2rem;
+    font-size: 1.125rem;
   }
 
   .brand-container-modern {
     gap: 8px;
-    padding: 6px 12px;
   }
 
   .pospire-name {
@@ -1000,45 +997,28 @@ export default {
 @media (max-width: 960px) {
   .client-brand-name {
     max-width: 180px;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
   }
 
   .brand-divider {
-    margin: 0 8px;
+    margin: 0 4px;
     height: 24px;
-  }
-
-  .pospire-icon {
-    width: 20px;
-    height: 20px;
-  }
-
-  .powered-by-text {
-    font-size: 0.55rem;
   }
 
   .pospire-pos,
   .pospire-pire {
-    font-size: 0.8rem;
+    font-size: 1.125rem;
   }
 }
 
+/* Compact: the client name is lower priority than the POSpire logo and the status chips. */
 @media (max-width: 768px) {
-  .pospire-brand-section {
+  .client-brand-section {
     display: none;
   }
 
   .brand-divider {
     display: none;
-  }
-
-  .client-brand-name {
-    max-width: 180px;
-    font-size: 1.2rem;
-  }
-
-  .brand-container-modern {
-    padding: 6px 12px;
   }
 }
 
@@ -1055,6 +1035,21 @@ export default {
 
   .user-info {
     display: none;
+  }
+}
+
+/* Tablet and below: status chips drop their words and keep the icon; the title attribute still explains them. */
+@media (max-width: 1000px) {
+  .status-chip__text {
+    display: none;
+  }
+
+  .status-chip.v-chip {
+    padding: 0 var(--pos-space-2);
+  }
+
+  .status-chip .v-icon {
+    margin-inline-end: 0 !important;
   }
 }
 </style>

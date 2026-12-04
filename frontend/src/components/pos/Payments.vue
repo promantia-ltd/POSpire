@@ -17,9 +17,40 @@
 							<span class="section-title-text">Payment Summary</span>
 						</v-card-title>
 					</v-card>
-					<v-row class="mb-2">
-						<v-col cols="7">
+					<div class="pos-pay-hero">
+						<span class="pos-pay-hero__label">{{ __("Amount to pay") }}</span>
+						<span class="pos-pay-hero__amount">
+							{{ currencySymbol(invoice_doc.currency)
+							}}{{ formatCurrency(invoice_doc.rounded_total || invoice_doc.grand_total) }}
+						</span>
+						<span class="pos-pay-hero__meta">
+							<span>
+								{{ __("Net total") }}
+								<strong>
+									{{ currencySymbol(invoice_doc.currency)
+									}}{{ formatCurrency(invoice_doc.net_total) }}
+								</strong>
+							</span>
+							<span>
+								{{ __("Tax") }}
+								<strong>
+									{{ currencySymbol(invoice_doc.currency)
+									}}{{ formatCurrency(invoice_doc.total_taxes_and_charges) }}
+								</strong>
+							</span>
+							<span v-if="invoice_doc.rounded_total">
+								{{ __("Rounding") }}
+								<strong>
+									{{ currencySymbol(invoice_doc.currency)
+									}}{{ formatCurrency(invoice_doc.rounded_total - invoice_doc.grand_total) }}
+								</strong>
+							</span>
+						</span>
+					</div>
+					<v-row class="mb-2 pos-pay-tiles">
+						<v-col cols="6">
 							<v-text-field
+								class="pos-pay-tile pos-pay-tile--paid"
 								variant="outlined"
 								color="primary"
 								:label="__('Paid Amount')"
@@ -31,8 +62,9 @@
 								density="compact"
 							></v-text-field>
 						</v-col>
-						<v-col cols="5">
+						<v-col cols="6">
 							<v-text-field
+								class="pos-pay-tile"
 								variant="outlined"
 								color="primary"
 								:label="__(diff_lable)"
@@ -122,6 +154,7 @@
 						</v-col>
 						<v-col
 							v-if="!is_mpesa_c2b_payment(payment)"
+							class="order-first"
 							:cols="
 								6
 									? (payment.type != 'Phone' ||
@@ -139,7 +172,7 @@
 								class="payment-method-btn"
 								@click="set_full_amount(payment.idx)"
 							>
-								<v-icon start size="20" color="primary">mdi-cash</v-icon>
+								<v-icon start size="20" color="primary">{{ payment_icon(payment) }}</v-icon>
 								{{ payment.mode_of_payment }}
 							</v-btn>
 						</v-col>
@@ -503,9 +536,9 @@
 					</v-row>
 				</div>
 				<v-divider></v-divider>
-				<v-row class="px-1 py-0" align="start" no-gutters>
+				<v-row class="px-1 py-0 pos-toggles" align="start" no-gutters>
 					<v-col
-						cols="6"
+						cols="12"
 						v-if="
 							pos_profile.posa_allow_write_off_change &&
 							diff_payment > 0 &&
@@ -519,7 +552,7 @@
 							inset
 							dense
 							hide-details
-							class="small-switch mt-n2 items-start"
+							class="pos-toggle"
 						>
 							<template #label>
 								<span class="text-body-2 font-weight-regular">
@@ -529,7 +562,7 @@
 						</v-switch>
 					</v-col>
 					<v-col
-						cols="6"
+						cols="12"
 						v-if="pos_profile.posa_allow_credit_sale && !invoice_doc.is_return"
 					>
 						<v-switch
@@ -539,7 +572,7 @@
 							inset
 							dense
 							hide-details
-							class="small-switch mt-n2 items-start"
+							class="pos-toggle"
 						>
 							<template #label>
 								<span class="text-body-2 font-weight-regular">
@@ -548,7 +581,7 @@
 							</template>
 						</v-switch>
 					</v-col>
-					<v-col cols="6" v-if="invoice_doc.is_return && pos_profile.use_cashback">
+					<v-col cols="12" v-if="invoice_doc.is_return && pos_profile.use_cashback">
 						<v-switch
 							v-model="is_cashback"
 							:color="is_cashback ? 'primary' : 'grey'"
@@ -556,7 +589,7 @@
 							inset
 							dense
 							hide-details
-							class="small-switch mt-n2 items-start"
+							class="pos-toggle"
 						>
 							<template #label>
 								<span class="text-body-2 font-weight-regular">
@@ -565,7 +598,7 @@
 							</template>
 						</v-switch>
 					</v-col>
-					<v-col cols="6" v-if="is_credit_sale">
+					<v-col cols="12" v-if="is_credit_sale">
 						<v-text-field
 							v-model="invoice_doc.due_date"
 							:label="__('Due Date')"
@@ -580,7 +613,7 @@
 						></v-text-field>
 					</v-col>
 					<v-col
-						cols="6"
+						cols="12"
 						v-if="!invoice_doc.is_return && pos_profile.use_customer_credit"
 					>
 						<v-switch
@@ -590,7 +623,7 @@
 							inset
 							dense
 							hide-details
-							class="small-switch mt-n2 items-start"
+							class="pos-toggle"
 							@update:model-value="get_available_credit($event)"
 						>
 							<template #label>
@@ -646,18 +679,18 @@
 		</v-card>
 
 		<!-- Action Buttons -->
-		<v-card elevation="2" rounded="lg" class="pos-footer-section">
+		<v-card elevation="2" rounded="lg" class="pos-footer-section pos-pay-footer">
 			<v-card-text class="pa-4">
 				<v-row align="center" justify="space-between" no-gutters class="flex-wrap">
-					<v-col cols="12" md="6" class="pa-1">
+					<v-col cols="12" class="pa-1">
 						<v-btn
 							block
-							class="btn-primary-action gradient-teal-animate hover-glow ripple-effect"
+							class="pos-submit-btn"
 							@click="submit"
 							:loading="submittingPayment"
 							:disabled="vaildatPayment || submittingPayment"
 						>
-							<v-icon start size="18">mdi-check-circle</v-icon>
+							<v-icon start size="20">mdi-check</v-icon>
 							{{ __("Submit") }}
 						</v-btn>
 					</v-col>
@@ -665,7 +698,7 @@
 					<v-col cols="12" md="6" class="pa-1">
 						<v-btn
 							block
-							class="btn-primary-action gradient-teal-animate hover-glow ripple-effect"
+							class="pos-pay-secondary"
 							@click="submit(undefined, false, true)"
 							:loading="submittingPayment"
 							:disabled="vaildatPayment || submittingPayment"
@@ -676,7 +709,7 @@
 					</v-col>
 
 					<v-col cols="12" md="6" class="pa-1">
-						<v-btn block class="btn-danger click-squish" @click="back_to_invoice">
+						<v-btn block class="pos-pay-secondary pos-pay-secondary--danger" @click="back_to_invoice">
 							<v-icon start size="18">mdi-cancel</v-icon>
 							{{ __("Cancel Payment") }}
 						</v-btn>
@@ -763,6 +796,12 @@ export default {
 	}),
 
 		methods: {
+			/** Icon next to a payment method name; purely cosmetic. */
+			payment_icon(payment) {
+				if (payment.type === "Phone") return "mdi-cellphone";
+				if (payment.type === "Bank") return "mdi-credit-card-outline";
+				return "mdi-cash";
+			},
 			// Run a contribution-ledger operation with a hard deadline.
 			//
 			// Every sale now touches IndexedDB on its critical path, which an
@@ -1787,5 +1826,174 @@ export default {
 	align-items: flex-start;
 	margin-bottom: 16px;
 	row-gap: 8px;
+}
+/* ---- Payments restyle (presentation only) ---- */
+.selection,
+.pos-pay-footer {
+	border: 1px solid var(--pos-border) !important;
+	border-radius: var(--pos-radius-lg) !important;
+	box-shadow: var(--pos-shadow-sm) !important;
+	background: var(--pos-surface) !important;
+}
+
+.section-header-title {
+	background: transparent !important;
+	padding-inline: 0;
+	font-size: var(--pos-font-section, 16px);
+}
+
+.pos-pay-hero {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: var(--pos-space-4);
+	margin-bottom: var(--pos-space-3);
+	border-radius: var(--pos-radius-md);
+	background: var(--pos-bg);
+}
+
+.pos-pay-hero__label {
+	font-size: var(--pos-font-body);
+	color: var(--pos-text-secondary);
+}
+
+.pos-pay-hero__amount {
+	font-size: var(--pos-font-total);
+	font-weight: 700;
+	line-height: 1.2;
+	color: var(--pos-text);
+}
+
+.pos-pay-hero__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--pos-space-2) var(--pos-space-4);
+	font-size: var(--pos-font-body);
+	color: var(--pos-text-secondary);
+}
+
+.pos-pay-hero__meta strong {
+	color: var(--pos-text);
+	font-weight: 600;
+}
+
+.pos-pay-tile :deep(.v-field) {
+	border-radius: var(--pos-radius-md);
+}
+
+.pos-pay-tile :deep(input) {
+	font-size: 20px;
+	font-weight: 700;
+	color: var(--pos-text);
+}
+
+.pos-pay-tile--paid :deep(.v-field) {
+	background: var(--pos-primary-tint) !important;
+}
+
+.pos-pay-tile--paid :deep(input) {
+	color: var(--pos-primary-text);
+}
+
+.payment-method-btn {
+	text-transform: none !important;
+	letter-spacing: 0 !important;
+	justify-content: flex-start !important;
+	height: 44px !important;
+	border-radius: var(--pos-radius-md) !important;
+	box-shadow: none !important;
+}
+
+.payment-method-btn:hover {
+	transform: none !important;
+}
+
+.pyments :deep(input) {
+	text-align: right;
+}
+
+/* Toggles: label on the left, switch on the right, one per row */
+.pos-toggles {
+	row-gap: 2px;
+}
+
+.pos-toggle {
+	width: 100%;
+}
+
+.pos-toggle :deep(.v-selection-control) {
+	flex-direction: row-reverse;
+	justify-content: space-between;
+	width: 100%;
+	min-height: 40px;
+}
+
+.pos-toggle :deep(.v-label) {
+	flex: 1;
+	opacity: 1;
+	color: var(--pos-text);
+}
+
+/* Footer actions */
+.pos-submit-btn.v-btn {
+	height: 52px;
+	background: var(--pos-primary-fill);
+	color: var(--pos-on-primary);
+	border-radius: var(--pos-radius-md);
+	box-shadow: var(--pos-shadow-md);
+	text-transform: none;
+	letter-spacing: 0.2px;
+	font-size: 18px;
+	font-weight: 700;
+}
+
+.pos-submit-btn.v-btn:hover {
+	background: var(--pos-primary-hover);
+}
+
+.pos-submit-btn.v-btn.v-btn--disabled {
+	background: var(--pos-border);
+	color: var(--pos-text-secondary);
+	box-shadow: none;
+	opacity: 1;
+}
+
+.pos-pay-secondary.v-btn {
+	height: var(--pos-btn-height);
+	background: var(--pos-surface);
+	color: var(--pos-text);
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-md);
+	box-shadow: none;
+	text-transform: none;
+	letter-spacing: 0;
+	font-size: var(--pos-font-body);
+	font-weight: 600;
+}
+
+.pos-pay-secondary.v-btn:hover {
+	border-color: var(--pos-primary);
+}
+
+.pos-pay-secondary--danger.v-btn {
+	color: var(--pos-danger);
+}
+
+.pos-submit-btn.v-btn:focus-visible,
+.pos-pay-secondary.v-btn:focus-visible {
+	outline: 2px solid var(--pos-primary-text);
+	outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+	.pos-pay-tiles :deep(.v-col) {
+		flex: 0 0 100%;
+		max-width: 100%;
+	}
+
+	.pos-submit-btn.v-btn,
+	.pos-pay-secondary.v-btn {
+		min-height: 48px;
+	}
 }
 </style>

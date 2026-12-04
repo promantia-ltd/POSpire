@@ -1,5 +1,9 @@
 <template>
   <v-container fluid class="dashboard-page">
+    <header class="dashboard-page__header">
+      <h1 class="dashboard-page__title">{{ __("Current shift") }}</h1>
+    </header>
+
     <v-alert v-if="error" type="error" variant="tonal" class="mb-4">{{ error }}</v-alert>
 
     <div v-if="loading" class="dashboard-page__state">
@@ -18,7 +22,7 @@ import WidgetRenderer from "@/components/widgets/WidgetRenderer.vue";
 const CARD_KEYS = [
 	"total_net_sales",
 	"bill_count",
-	"loyalty_redemptions",
+	"average_basket",
 	"total_returns",
 	"held_invoices",
 	"cancelled_invoices",
@@ -29,18 +33,41 @@ const CARD_KEYS = [
 // is unreachable (offline first load or server error) so the dashboard still
 // renders instead of going blank.
 const DEFAULT_LAYOUT = [
-	...CARD_KEYS.map((key) => ({ widget_type: "number-card", data_key: key, column_span: 4 })),
+	...CARD_KEYS.map((key) => ({ widget_type: "number-card", data_key: key, column_span: 2 })),
 	{ widget_type: "chart", data_key: "hourly_sales", variant: "line", column_span: 6 },
 	{ widget_type: "chart", data_key: "payment_distribution", variant: "donut", column_span: 6 },
 	{ widget_type: "table", data_key: "top_products", column_span: 6 },
 	{ widget_type: "table", data_key: "top_categories", column_span: 6 },
 	{ widget_type: "table", data_key: "shift_summary", column_span: 6 },
+	{ widget_type: "table", data_key: "recent_invoices", column_span: 6 },
 ];
+
+// Presentation-only normalisation of whatever layout the server returns:
+// Loyalty is replaced by Average Basket, Hourly Sales is drawn as bars, and the
+// Recent invoices table is appended when the saved layout predates it.
+function normaliseLayout(items) {
+	const mapped = items.map((item) => {
+		if (item.widget_type === "number-card" || item.widget_type === "Number Card") {
+			item = { ...item, column_span: 2 };
+		}
+		if (item.data_key === "loyalty_redemptions") {
+			return { ...item, data_key: "average_basket", title: null, icon: null };
+		}
+		if (item.data_key === "hourly_sales") return { ...item, variant: "bar" };
+		return item;
+	});
+	// Recent invoices sits right after Shift Summary, half width.
+	const rest = mapped.filter((item) => item.data_key !== "recent_invoices");
+	const recent = { widget_type: "table", data_key: "recent_invoices", column_span: 6 };
+	const at = rest.findIndex((item) => item.data_key === "shift_summary");
+	rest.splice(at === -1 ? rest.length : at + 1, 0, recent);
+	return rest;
+}
 
 const PREVIOUS_ZERO_LABELS = {
 	total_net_sales: "Previous Shift had no Net Sales",
 	bill_count: "Previous Shift had no Bills",
-	loyalty_redemptions: "Previous Shift had no Loyalty Redemptions",
+	average_basket: "Net sales per invoice",
 	total_returns: "Previous Shift had no Returns",
 	held_invoices: "Previous Shift had no Held Invoices",
 	cancelled_invoices: "Previous Shift had no Cancelled Invoices",
@@ -77,6 +104,7 @@ export default {
 			bound.top_products = result.top_products || [];
 			bound.top_categories = result.top_categories || [];
 			bound.shift_summary = result.shift_summary || {};
+			bound.recent_invoices = result.recent_invoices || [];
 
 			return bound;
 		});
@@ -89,12 +117,12 @@ export default {
 					cacheKey: "dashboard.layout",
 				});
 				const result = unwrapStale(response);
-				layout.value = Array.isArray(result) && result.length ? result : DEFAULT_LAYOUT;
+				layout.value = normaliseLayout(Array.isArray(result) && result.length ? result : DEFAULT_LAYOUT);
 			} catch (err) {
 				if (err?.name !== "OfflineReadUnavailable") {
 					console.error("[Dashboard] failed to load layout", err);
 				}
-				layout.value = DEFAULT_LAYOUT;
+				layout.value = normaliseLayout(DEFAULT_LAYOUT);
 			}
 		}
 
@@ -137,6 +165,18 @@ export default {
 	background: var(--pospire-app-bg);
 	color: var(--pospire-text-main);
 	transition: background-color 0.2s ease, color 0.2s ease;
+}
+.dashboard-page__header {
+	display: flex;
+	align-items: center;
+	margin: 0 4px 16px;
+}
+.dashboard-page__title {
+	margin: 0;
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--pospire-text-primary);
 }
 .dashboard-page__state {
 	min-height: 240px;
