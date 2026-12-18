@@ -72,13 +72,73 @@ def ensure_typed_batches_exist_for_invoice(invoice_doc) -> None:
 		_ensure_batch_exists(item_code, batch_no, invoice_doc)
 
 
+def _expand_pack_rows(rows) -> list:
+	"""Swap each physical-pack row for the stock rows of its children.
+
+	A pack (Product Bundle parent) is a non-stock item, so it has no stock of its own:
+	treating it as one would report a shortage for something that can never be reconciled.
+	What leaves the shelf is the children, `line qty x child qty x UOM factor` of each.
+	The Product Bundle is read directly because ERPNext only builds `packed_items` on
+	save, which may not have happened yet when this runs.
+
+	Children with batch or serial tracking are left out: they cannot be reconciled
+	without knowing which batch or serial no. was picked. Rows that are not packs
+	pass through unchanged.
+	"""
+	from pospire.pospire.api.posapp import get_bundle_items
+
+	rows = list(rows)
+	candidates = [
+		row.get("item_code")
+		for row in rows
+		if row.get("item_code")
+		and not cint(frappe.get_cached_value("Item", row.get("item_code"), "is_stock_item"))
+	]
+	bundle_map = get_bundle_items(candidates) if candidates else {}
+	if not bundle_map:
+		return rows
+
+	expanded = []
+	for row in rows:
+		children = bundle_map.get(row.get("item_code"))
+		if not children:
+			expanded.append(row)
+			continue
+
+		pack_qty = flt(row.get("stock_qty") or row.get("qty"))
+		for child in children:
+			child_details = frappe.get_cached_value(
+				"Item",
+				child["item_code"],
+				["is_stock_item", "has_batch_no", "has_serial_no"],
+				as_dict=True,
+			)
+			if (
+				not child_details
+				or not cint(child_details.is_stock_item)
+				or cint(child_details.has_batch_no)
+				or cint(child_details.has_serial_no)
+			):
+				continue
+
+			expanded.append(
+				frappe._dict(
+					item_code=child["item_code"],
+					warehouse=row.get("warehouse"),
+					stock_qty=flt(pack_qty * flt(child["qty"]) * flt(child.get("conversion_factor") or 1)),
+				)
+			)
+
+	return expanded
+
+
 def _calculate_shortfalls(invoice_doc) -> list[dict]:
 	"""Return grouped item/warehouse shortages for the invoice."""
 	required_by_location = {}
 	batch_required_by_location = {}
 	serial_required_rows = []
 
-	for row in invoice_doc.get("items") or []:
+	for row in _expand_pack_rows(invoice_doc.get("items") or []):
 		item_code = row.get("item_code")
 		warehouse = row.get("warehouse")
 		required_qty = flt(row.get("stock_qty") or row.get("qty"))

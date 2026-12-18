@@ -167,6 +167,12 @@
               <div>
                 <div class="font-weight-medium">{{ item.item_name }}</div>
                 <div class="text-caption text-grey">{{ item.item_code }}</div>
+                <v-chip v-if="item.is_bundle" size="x-small" color="primary" variant="tonal" class="mt-1">
+                  {{ __('Pack') }}
+                </v-chip>
+                <div v-if="item.is_bundle" class="text-caption text-grey">
+                  {{ __('Contains') }}: {{ packContentsText(item) }}. {{ __('Packs are returned whole.') }}
+                </div>
               </div>
             </template>
 
@@ -272,6 +278,7 @@ import { call } from "@/utils/call";
 import { toast } from "vue3-toastify";
 import format from '@/utils/format';
 import busListeners from "@/utils/busListeners";
+import { packContentsText } from "@/utils/packStock";
 export default {
   mixins: [format, busListeners],
   data: () => ({
@@ -416,6 +423,7 @@ export default {
     },
   },
   methods: {
+    packContentsText,
     parseReturnQty(raw) {
       if (raw === null || raw === undefined) {
         return NaN;
@@ -511,6 +519,12 @@ export default {
         this.returnQuantities[itemId] = item.remaining_qty;
         return;
       }
+      if (item.is_bundle && !Number.isInteger(qty)) {
+        // A pack is returned whole: its contents are never split.
+        this.returnQuantities[itemId] = Math.max(1, Math.floor(qty));
+        toast.warning(__('A pack can only be returned whole. Quantity set to {0}.', [this.returnQuantities[itemId]]));
+        return;
+      }
       if (qty > item.remaining_qty) {
         this.returnQuantities[itemId] = item.remaining_qty;
         toast.warning(__('Cannot return more than {0} {1}', [item.remaining_qty, item.uom]));
@@ -544,6 +558,28 @@ export default {
       const issues = [];
 
       invoiceOffers.forEach((offer) => {
+        if (offer.offer === "Combo") {
+          // Warn only: the cashier may continue. Count a combo line as "kept" only
+          // if it can still be returned (a line already returned earlier is gone).
+          let comboRowIds = [];
+          try {
+            comboRowIds =
+              typeof offer.items === "string" ? JSON.parse(offer.items) : offer.items || [];
+          } catch (e) {
+            comboRowIds = [];
+          }
+          const comboItems = comboRowIds.map((rowId) => itemsByRowId.get(rowId)).filter(Boolean);
+          const returning = comboItems.some((item) => selectedRowIds.has(item.posa_row_id));
+          const keeping = comboItems.some(
+            (item) =>
+              !selectedRowIds.has(item.posa_row_id) &&
+              this.returnableItemsMap.get(item.name)?.can_return
+          );
+          if (returning && keeping) {
+            issues.push({ type: "partial_combo", combo_title: offer.offer_name });
+          }
+          return;
+        }
         if (offer.offer !== "Give Product" || !offer.give_item_row_id) {
           return;
         }
@@ -606,6 +642,20 @@ export default {
         return;
       }
 
+      const splitPack = this.selectedItems.find((itemId) => {
+        const item = this.returnableItemsMap.get(itemId);
+        return item?.is_bundle && !Number.isInteger(this.parseReturnQty(this.returnQuantities[itemId]));
+      });
+      if (splitPack) {
+        const item = this.returnableItemsMap.get(splitPack);
+        this.returnQuantities[splitPack] = Math.max(
+          1,
+          Math.floor(this.parseReturnQty(this.returnQuantities[splitPack])),
+        );
+        toast.error(__('{0} is a pack and can only be returned whole.', [item.item_name]));
+        return;
+      }
+
       const overQtyItem = this.selectedItems
         .map((itemId) => ({
           itemId,
@@ -622,7 +672,19 @@ export default {
         return;
       }
 
-      const offerIssues = this.getIncompleteOfferReturnIssues();
+      const allIssues = this.getIncompleteOfferReturnIssues();
+      // A partly returned combo is only a warning; everything else still blocks.
+      allIssues
+        .filter((issue) => issue.type === "partial_combo")
+        .forEach((issue) => {
+          toast.warning(
+            __(
+              "Part of combo {0} is being returned; the remaining items keep their combo price.",
+              [issue.combo_title]
+            )
+          );
+        });
+      const offerIssues = allIssues.filter((issue) => issue.type !== "partial_combo");
       if (offerIssues.length) {
         const firstIssue = offerIssues[0];
         if (firstIssue.type === "missing_free_item") {

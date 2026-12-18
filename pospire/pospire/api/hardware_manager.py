@@ -1,6 +1,7 @@
 # Copyright (c) 2025, Promantia Business Solutions PVT Ltd and contributors
 # For license information, please see license.txt
 
+import json
 import re
 import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
@@ -108,12 +109,110 @@ def get_receipt_jinja_env() -> SandboxedEnvironment:
 	return _receipt_jinja_env
 
 
+def annotate_combos(doc) -> None:
+	"""Give a receipt's `doc` the combo data templates can print, in place.
+
+	Sets `doc.combos`, one entry per combo applied on the invoice, and `doc.combo_savings`
+	(what all combos took off). Also sets `combo_title` on every line that belongs to a
+	combo. Each entry of `doc.combos` has:
+	`name`, `title`, `sets`, `lines` (`[{item_code, item_name, qty}]`, not `items`, which
+	clashes with the dict method of the same name), `normal_price`
+	(what the items cost without the combo), `combo_price` (what was charged) and `saving`.
+
+	A combo's lines are found from the invoice's `Combo` rows in `posa_offers`, since the
+	combo marker itself is not stored on the invoice line. Nothing is saved. The offline
+	receipt builds the same list in `frontend/src/offline/print/context.ts`: keep the two
+	in step.
+	"""
+	getter = getattr(doc, "get", None)
+	if not callable(getter):
+		return
+	precision = cint(frappe.db.get_default("currency_precision")) or 2
+	lines = list(getter("items") or [])
+	lines_by_row_id = {line.get("posa_row_id"): line for line in lines if line.get("posa_row_id")}
+
+	combos = []
+	title_by_row_id = {}
+	for row in getter("posa_offers") or []:
+		if row.get("offer") != "Combo":
+			continue
+		title = frappe.db.get_value("POS Offer", row.get("offer_name"), "title") or row.get("offer_name")
+		try:
+			row_ids = json.loads(row.get("items") or "[]")
+		except ValueError:
+			row_ids = []
+
+		members = [lines_by_row_id[row_id] for row_id in row_ids if row_id in lines_by_row_id]
+		for row_id in row_ids:
+			title_by_row_id[row_id] = title
+
+		contents = {}
+		combo_price = 0
+		saving = 0
+		for line in members:
+			code = line.get("item_code")
+			entry = contents.setdefault(
+				code,
+				frappe._dict(item_code=code, item_name=line.get("item_name") or code, qty=0),
+			)
+			entry.qty += flt(line.get("qty"))
+			combo_price += flt(line.get("amount")) or flt(line.get("qty")) * flt(line.get("rate"))
+			saving += flt(line.get("qty")) * flt(line.get("discount_amount"))
+
+		combos.append(
+			frappe._dict(
+				name=row.get("offer_name"),
+				title=title,
+				sets=cint(row.get("combo_sets")) or 1,
+				lines=list(contents.values()),
+				normal_price=flt(combo_price + saving, precision),
+				combo_price=flt(combo_price, precision),
+				saving=flt(saving, precision),
+			)
+		)
+
+	for line in lines:
+		line.combo_title = title_by_row_id.get(line.get("posa_row_id")) or ""
+	doc.combos = combos
+	doc.combo_savings = flt(sum(c.saving for c in combos), precision)
+
+
+def annotate_packs(doc) -> None:
+	"""Give each line of a receipt's `doc` the contents of the pack it sells, in place.
+
+	Sets `line.pack_lines` on every line: for a physical pack (a Product Bundle) the list
+	`[{item_code, item_name, qty}]` of what is inside, with `qty` already multiplied by the
+	number of packs on the line; an empty list for any other line, so a template can test
+	`{% if item.pack_lines %}`. Nothing is saved. The offline receipt builds the same list
+	in `frontend/src/offline/print/context.ts`: keep the two in step.
+	"""
+	getter = getattr(doc, "get", None)
+	if not callable(getter):
+		return
+	from pospire.pospire.api.posapp import get_bundle_items
+
+	lines = list(getter("items") or [])
+	packs = get_bundle_items([line.get("item_code") for line in lines if line.get("item_code")])
+	for line in lines:
+		children = packs.get(line.get("item_code")) or []
+		line.pack_lines = [
+			frappe._dict(
+				item_code=child.get("item_code"),
+				item_name=child.get("item_name") or child.get("item_code"),
+				qty=flt(child.get("qty")) * flt(line.get("qty")),
+			)
+			for child in children
+		]
+
+
 def render_receipt_template(template_content: str, doc) -> str:
 	"""Render a POS receipt template (XML) against a document, escaping on.
 	Shared by generate_print_xml (the real print) and
 	render_receipt_xml_to_html (the designer preview), so both agree on
 	what a template will actually output."""
 	env = get_receipt_jinja_env()
+	annotate_combos(doc)
+	annotate_packs(doc)
 	context = get_enhanced_context(doc)
 	return env.from_string(template_content).render(context)
 
@@ -684,6 +783,28 @@ def check_offline_compatibility(template):
 	return warnings
 
 
+def check_combo_support(template):
+	"""Warn (never block) when a Sales Invoice template does not print combos.
+
+	Combo data reaches a receipt as `doc.combos`. A template that never mentions it still
+	prints a correct receipt, because every combo line carries its discounted rate and the
+	totals add up; it only lacks the combo name and the "You saved" line.
+
+	Args:
+		template (str): Template to check
+
+	Returns:
+		list: List of warning messages
+	"""
+	if re.search(r"\bdoc\.combos\b", template or ""):
+		return []
+	warning = (
+		"This template won't show combo savings: it does not use doc.combos. "
+		"Receipts stay correct, but the combo name and the saving are not printed."
+	)
+	return [warning]
+
+
 @frappe.whitelist()
 def validate_xml_template(xml_template: str, doc_type: str) -> dict:
 	"""
@@ -740,7 +861,13 @@ def validate_xml_template(xml_template: str, doc_type: str) -> dict:
 			for field in fields:
 				if field.startswith("doc.") and not field_exists(meta, field):
 					field_name = field.split(".")[1]
-					if field_name not in ["items", "payments", "taxes"]:  # Common child tables
+					if field_name not in [
+						"items",
+						"payments",
+						"taxes",
+						"combos",
+						"combo_savings",
+					]:  # Common child tables and receipt-only data
 						missing_fields.append(field_name)
 
 			if missing_fields:
@@ -768,6 +895,9 @@ def validate_xml_template(xml_template: str, doc_type: str) -> dict:
 	# online (frappe.render_template handles all of this); these only
 	# matter because the same template needs to also run through nunjucks
 	# in the browser when offline.
+	if doc_type == "Sales Invoice":
+		warnings.extend(check_combo_support(xml_template))
+
 	offline_warnings = check_offline_compatibility(xml_template)
 	if offline_warnings:
 		warnings.extend(offline_warnings)

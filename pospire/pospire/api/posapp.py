@@ -53,6 +53,7 @@ from frappe.query_builder import Field
 from frappe.query_builder.functions import IfNull
 from frappe.utils import cint, cstr, flt, getdate, nowdate
 from frappe.utils.background_jobs import enqueue
+from frappe.utils.nestedset import get_descendants_of
 
 from pospire.pospire.api.customer import get_default_customer_group, get_identifier
 from pospire.pospire.api.stock_reconcile import (
@@ -377,6 +378,7 @@ def get_items(
 
 		if items_data:
 			items = [d.item_code for d in items_data]
+			bundle_map = get_bundle_items(items)
 			item_prices_data = frappe.get_all(
 				"Item Price",
 				fields=["item_code", "price_list_rate", "currency", "uom"],
@@ -486,8 +488,12 @@ def get_items(
 						fields=["name as serial_no"],
 					)
 				item_stock_qty = 0
+				bundle_items = [dict(child) for child in bundle_map.get(item_code, [])]
 				if pos_profile.get("posa_display_items_in_stock") or use_limit_search:
-					item_stock_qty = get_stock_availability(item_code, pos_profile.get("warehouse"))
+					if bundle_items:
+						item_stock_qty = add_bundle_stock(bundle_items, pos_profile.get("warehouse"))
+					else:
+						item_stock_qty = get_stock_availability(item_code, pos_profile.get("warehouse"))
 				attributes = ""
 				if pos_profile.get("posa_show_template_items") and item.has_variants:
 					attributes = get_item_attributes(item.item_code)
@@ -515,6 +521,8 @@ def get_items(
 							"item_attributes": item_attributes or "",
 							"item_tax_template": item_tax_map.get(item_code)
 							or group_tax_template(item.item_group),
+							"is_bundle": 1 if bundle_items else 0,
+							"bundle_items": bundle_items,
 						}
 					)
 					result.append(row)
@@ -1185,8 +1193,12 @@ def submit_invoice(invoice: str | dict, data: str | dict, offline_id: str | None
 			# Recompute amount so rounded totals stay coherent — leaving
 			# the old (negative) amount would skew grand_total downstream.
 			item.amount = flt(item.qty) * flt(item.rate)
+	_validate_combo_lines(invoice_doc)
+	_validate_whole_pack_returns(invoice_doc)
 	if invoice.get("posa_delivery_date"):
 		invoice_doc.update_stock = 0
+	else:
+		_validate_pack_stock_update(invoice_doc)
 	mop_cash_list = [
 		i.mode_of_payment
 		for i in invoice_doc.payments
@@ -1648,7 +1660,11 @@ def get_items_details(pos_profile: str | dict, items_data: str | list) -> list:
 	if len(items_data) > 0:
 		for item in items_data:
 			item_code = item.get("item_code")
-			item_stock_qty = get_stock_availability(item_code, warehouse)
+			bundle_items = [dict(child) for child in get_bundle_items([item_code]).get(item_code, [])]
+			if bundle_items:
+				item_stock_qty = add_bundle_stock(bundle_items, warehouse)
+			else:
+				item_stock_qty = get_stock_availability(item_code, warehouse)
 			(has_batch_no, has_serial_no) = frappe.db.get_value(
 				"Item", item_code, ["has_batch_no", "has_serial_no"]
 			)
@@ -1699,6 +1715,8 @@ def get_items_details(pos_profile: str | dict, items_data: str | list) -> list:
 					"actual_qty": item_stock_qty or 0,
 					"has_batch_no": has_batch_no,
 					"has_serial_no": has_serial_no,
+					"is_bundle": 1 if bundle_items else 0,
+					"bundle_items": bundle_items,
 				}
 			)
 
@@ -1762,6 +1780,128 @@ def get_item_detail(
 	res["batch_no_data"] = batch_no_data
 	res["serial_no_data"] = serial_no_data
 	return res
+
+
+def _validate_pack_stock_update(invoice_doc) -> None:
+	"""Refuse a sale of physical packs when the invoice would not move stock.
+
+	A pack is a non-stock item whose children leave the shelf. With Update Stock off
+	nothing is deducted at all, so the children would silently stay in stock.
+	Sales with a delivery date are exempt: stock moves later, on the delivery.
+	"""
+	if cint(invoice_doc.get("update_stock")):
+		return
+
+	item_codes = [row.get("item_code") for row in invoice_doc.get("items") or [] if row.get("item_code")]
+	packs = get_bundle_items(item_codes)
+	if not packs:
+		return
+
+	frappe.throw(
+		_(
+			"Pack {0} cannot be sold because Update Stock is off for this POS Profile, "
+			"so the items inside the pack would stay in stock. Turn on Update Stock "
+			"in the POS Profile, or remove the pack from the invoice."
+		).format(frappe.bold(", ".join(sorted(packs)))),
+		title=_("Update Stock is off"),
+	)
+
+
+def _validate_whole_pack_returns(invoice_doc) -> None:
+	"""Refuse a return that takes back part of a pack (for example half a pack).
+
+	A pack is sold and returned whole: the children inside it are never split.
+	Only return invoices are checked.
+	"""
+	if not cint(invoice_doc.get("is_return")):
+		return
+
+	rows = [row for row in invoice_doc.get("items") or [] if row.get("item_code")]
+	packs = get_bundle_items([row.get("item_code") for row in rows])
+	for row in rows:
+		if row.get("item_code") in packs and abs(flt(row.get("qty"))) % 1:
+			frappe.throw(
+				_("Pack {0} can only be returned whole. Return a whole number of packs.").format(
+					frappe.bold(row.get("item_code"))
+				),
+				title=_("Return the whole pack"),
+			)
+
+
+def get_bundle_items(item_codes: list[str]) -> dict[str, list[dict]]:
+	"""Physical packs among `item_codes`, found with one query on Product Bundle.
+
+	Returns `{pack item code: [{item_code, item_name, qty, uom, stock_uom, conversion_factor}]}`
+	for every enabled Product Bundle whose parent item is in `item_codes`. Items that are
+	not packs are left out. `qty` is the amount of the child in one pack, in `uom`;
+	`conversion_factor` turns it into the child's stock UOM.
+	"""
+	if not item_codes:
+		return {}
+
+	bundles = frappe.get_all(
+		"Product Bundle",
+		filters={"new_item_code": ["in", list(item_codes)], "disabled": 0},
+		pluck="name",
+	)
+	if not bundles:
+		return {}
+
+	rows = frappe.get_all(
+		"Product Bundle Item",
+		filters={"parent": ["in", bundles], "parenttype": "Product Bundle"},
+		fields=["parent", "item_code", "qty", "uom", "idx"],
+		order_by="parent asc, idx asc",
+	)
+	child_codes = list({row.item_code for row in rows})
+	child_info = {
+		d.name: d
+		for d in frappe.get_all(
+			"Item", filters={"name": ["in", child_codes]}, fields=["name", "item_name", "stock_uom"]
+		)
+	}
+
+	result: dict[str, list[dict]] = {parent: [] for parent in bundles}
+	for row in rows:
+		info = child_info.get(row.item_code)
+		if not info:
+			continue
+		uom = row.uom or info.stock_uom
+		factor = 1.0
+		if uom != info.stock_uom:
+			factor = (
+				flt(
+					frappe.db.get_value(
+						"UOM Conversion Detail", {"parent": row.item_code, "uom": uom}, "conversion_factor"
+					)
+				)
+				or 1.0
+			)
+		result[row.parent].append(
+			{
+				"item_code": row.item_code,
+				"item_name": info.item_name,
+				"qty": flt(row.qty),
+				"uom": uom,
+				"stock_uom": info.stock_uom,
+				"conversion_factor": factor,
+			}
+		)
+	# Bundle name equals its parent item code in ERPNext.
+	return {parent: children for parent, children in result.items() if children}
+
+
+def add_bundle_stock(bundle_items: list[dict], warehouse: str | None) -> float:
+	"""Add `actual_qty` (stock in the profile warehouse) to each child, in place, and
+	return how many whole packs that stock can make: the lowest of
+	floor(child stock / child qty per pack)."""
+	available = None
+	for child in bundle_items:
+		child["actual_qty"] = flt(get_stock_availability(child["item_code"], warehouse))
+		per_pack = flt(child["qty"]) * flt(child.get("conversion_factor") or 1)
+		packs = int(max(child["actual_qty"], 0) // per_pack) if per_pack > 0 else 0
+		available = packs if available is None else min(available, packs)
+	return float(available or 0)
 
 
 def get_stock_availability(item_code, warehouse):
@@ -1927,6 +2067,10 @@ def get_items_from_barcode(selling_price_list: str, currency: str, barcode: str)
 				"item_barcode": search_item,
 			}
 		)
+		# Pack contents only: this call has no warehouse, so no stock is computed here
+		# (actual_qty stays 0, as for any scanned item).
+		bundle_items = get_bundle_items([item_code]).get(item_code, [])
+		item.update({"is_bundle": 1 if bundle_items else 0, "bundle_items": bundle_items})
 		return item
 
 
@@ -2086,6 +2230,8 @@ def get_invoice_return_status(invoice_name: str) -> list:
 			"stock_qty": row.returned_stock_qty or 0,
 		}
 
+	packs = get_bundle_items([row.item_code for row in invoice.items if row.item_code])
+
 	return_status = []
 	for item in invoice.items:
 		original_qty = abs(item.qty)
@@ -2110,6 +2256,9 @@ def get_invoice_return_status(invoice_name: str) -> list:
 				"batch_no": item.batch_no,
 				"serial_no": item.serial_no,
 				"warehouse": item.warehouse,
+				# A pack is returned whole: the screen shows what is inside and only takes whole packs.
+				"is_bundle": 1 if packs.get(item.item_code) else 0,
+				"bundle_items": [dict(child) for child in packs.get(item.item_code, [])],
 			}
 		)
 
@@ -2217,12 +2366,105 @@ def get_offers(profile: str) -> list:
         (pos_profile is NULL OR pos_profile  = '' OR  pos_profile = %(pos_profile)s) AND
         (warehouse is NULL OR warehouse  = '' OR  warehouse = %(warehouse)s) AND
         (valid_from is NULL OR valid_from  = '' OR  valid_from <= %(valid_from)s) AND
-        (valid_upto is NULL OR valid_from  = '' OR  valid_upto >= %(valid_upto)s)
+        (valid_upto is NULL OR valid_upto  = '' OR  valid_upto >= %(valid_upto)s)
     """,
 		values=values,
 		as_dict=1,
 	)
+	_attach_combo_slots(data)
 	return data
+
+
+def _attach_combo_slots(offers: list) -> None:
+	"""Add `combo_slots` to every Combo offer, in place.
+
+	POS Offer rows come from a raw SELECT, so child tables are not included. The
+	POS caches the whole `get_offers` response, so slots added here are available
+	offline with no extra cache code. For item-group slots, `item_groups` lists the
+	group and all of its sub-groups so the browser can match items without a lookup.
+	"""
+	combos = [o for o in offers if o.get("apply_on") == "Combo" or o.get("offer") == "Combo"]
+	if not combos:
+		return
+
+	rows = frappe.get_all(
+		"POS Offer Combo Slot",
+		filters={"parent": ["in", [o["name"] for o in combos]], "parenttype": "POS Offer"},
+		fields=["parent", "slot_no", "slot_label", "apply_on", "item", "item_group", "qty", "idx"],
+		order_by="parent asc, slot_no asc, idx asc",
+	)
+
+	groups_cache: dict[str, list[str]] = {}
+	slots_by_offer: dict[str, list] = {}
+	for row in rows:
+		if row.apply_on == "Item Group" and row.item_group:
+			if row.item_group not in groups_cache:
+				groups_cache[row.item_group] = [
+					row.item_group,
+					*get_descendants_of("Item Group", row.item_group),
+				]
+			row["item_groups"] = groups_cache[row.item_group]
+		slots_by_offer.setdefault(row.pop("parent"), []).append(row)
+
+	for offer in combos:
+		offer["combo_slots"] = slots_by_offer.get(offer["name"], [])
+
+
+def _validate_combo_lines(invoice_doc) -> None:
+	"""Re-check every combo on the invoice, so a stale or tampered client cannot underprice it.
+
+	Each `Combo` row in `posa_offers` names an offer and lists the row ids of the lines
+	that carry it. The lines must cost what the offer says: Combo Value x sets (fixed
+	price) or the normal total less the percentage. The offer must still exist, be
+	enabled and be valid on the posting date. A row without `combo_sets` comes from an
+	older offline-queued invoice and is left alone. Returns are skipped.
+	"""
+	if cint(invoice_doc.get("is_return")):
+		return
+
+	for row in invoice_doc.get("posa_offers") or []:
+		sets = cint(row.get("combo_sets"))
+		if row.get("offer") != "Combo" or not sets:
+			continue
+
+		name = row.get("offer_name")
+		offer = frappe.db.get_value(
+			"POS Offer",
+			name,
+			["apply_on", "disable", "valid_from", "valid_upto", "combo_price_type", "combo_value"],
+			as_dict=True,
+		)
+		if not offer or offer.apply_on != "Combo":
+			frappe.throw(_("Combo {0} no longer exists.").format(name))
+		if cint(offer.disable):
+			frappe.throw(_("Combo {0} is disabled.").format(name))
+		posting_date = getdate(invoice_doc.get("posting_date") or nowdate())
+		if (offer.valid_from and getdate(offer.valid_from) > posting_date) or (
+			offer.valid_upto and getdate(offer.valid_upto) < posting_date
+		):
+			frappe.throw(_("Combo {0} is not valid on {1}.").format(name, posting_date))
+
+		try:
+			row_ids = set(json.loads(row.get("items") or "[]"))
+		except ValueError:
+			row_ids = set()
+		lines = [item for item in invoice_doc.get("items") or [] if item.get("posa_row_id") in row_ids]
+		if not lines:
+			frappe.throw(_("Combo {0} has no lines on this invoice.").format(name))
+
+		normal_total = sum(flt(item.qty) * flt(item.price_list_rate) for item in lines)
+		charged = sum(flt(item.qty) * flt(item.rate) for item in lines)
+		if offer.combo_price_type == "Set Percentage Off":
+			expected = normal_total * (1 - flt(offer.combo_value) / 100)
+		else:
+			expected = flt(offer.combo_value) * sets
+
+		if abs(charged - expected) > 0.01 * len(lines) + 0.005:
+			frappe.throw(
+				_("Combo {0} is priced wrongly: expected {1}, got {2}.").format(
+					name, flt(expected, 2), flt(charged, 2)
+				)
+			)
 
 
 @frappe.whitelist()

@@ -59,6 +59,19 @@ frappe.ui.form.on("POS Offer", {
 });
 
 const controllers = (frm) => {
+	const is_combo = frm.doc.apply_on === "Combo";
+
+	// A Combo is always a Combo promo type. Keep the two fields in step.
+	if (is_combo && frm.doc.offer !== "Combo") {
+		frm.set_value("offer", "Combo");
+	} else if (!is_combo && frm.doc.offer === "Combo") {
+		frm.set_value("offer", "");
+	}
+
+	// Item, item group, brand, quantity and amount limits do not apply to a Combo;
+	// its slots hold the items instead.
+	frm.toggle_display("quantity_and_amount_section", !is_combo);
+
 	frm.toggle_display("item", frm.doc.apply_on === "Item Code");
 	frm.toggle_reqd("item", frm.doc.apply_on === "Item Code");
 
@@ -113,18 +126,31 @@ const controllers = (frm) => {
 	frm.toggle_display("given_qty", frm.doc.offer === "Give Product");
 	frm.toggle_reqd("given_qty", frm.doc.offer === "Give Product");
 
-	frm.toggle_display("price_discount_scheme_section", frm.doc.offer !== "Loyalty Point");
-	frm.toggle_display("discount_type", frm.doc.offer !== "Loyalty Point");
-	frm.toggle_reqd("discount_type", frm.doc.offer !== "Loyalty Point");
+	const uses_discount_type = frm.doc.offer !== "Loyalty Point" && !is_combo;
+	frm.toggle_display("price_discount_scheme_section", uses_discount_type);
+	frm.toggle_display("discount_type", uses_discount_type);
+	frm.toggle_reqd("discount_type", uses_discount_type);
 
-	frm.toggle_display("rate", frm.doc.discount_type === "Rate");
-	frm.toggle_reqd("rate", frm.doc.discount_type === "Rate");
+	frm.toggle_display("rate", uses_discount_type && frm.doc.discount_type === "Rate");
+	frm.toggle_reqd("rate", uses_discount_type && frm.doc.discount_type === "Rate");
 
-	frm.toggle_display("discount_amount", frm.doc.discount_type === "Discount Amount");
-	frm.toggle_reqd("discount_amount", frm.doc.discount_type === "Discount Amount");
+	frm.toggle_display(
+		"discount_amount",
+		uses_discount_type && frm.doc.discount_type === "Discount Amount"
+	);
+	frm.toggle_reqd(
+		"discount_amount",
+		uses_discount_type && frm.doc.discount_type === "Discount Amount"
+	);
 
-	frm.toggle_display("discount_percentage", frm.doc.discount_type === "Discount Percentage");
-	frm.toggle_reqd("discount_percentage", frm.doc.discount_type === "Discount Percentage");
+	frm.toggle_display(
+		"discount_percentage",
+		uses_discount_type && frm.doc.discount_type === "Discount Percentage"
+	);
+	frm.toggle_reqd(
+		"discount_percentage",
+		uses_discount_type && frm.doc.discount_type === "Discount Percentage"
+	);
 
 	frm.toggle_display("loyalty_point_scheme_section", frm.doc.offer === "Loyalty Point");
 	frm.toggle_display("loyalty_program", frm.doc.offer === "Loyalty Point");
@@ -144,7 +170,9 @@ const controllers = (frm) => {
 		]);
 	}
 
-	if (frm.doc.apply_on === "Transaction") {
+	if (is_combo) {
+		frm.set_df_property("offer", "options", ["", "Combo"]);
+	} else if (frm.doc.apply_on === "Transaction") {
 		frm.set_df_property("offer", "options", [
 			"",
 			"Give Product",
