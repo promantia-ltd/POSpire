@@ -9,6 +9,7 @@ import {
 const CARD_META = {
 	total_net_sales: { valueType: "currency", icon: "mdi-cash-multiple" },
 	bill_count: { valueType: "number", icon: "mdi-receipt-text-outline" },
+	average_basket: { valueType: "currency", icon: "mdi-basket-outline" },
 	loyalty_redemptions: { valueType: "points", icon: "mdi-star-circle-outline" },
 	total_returns: { valueType: "currency", icon: "mdi-cash-refund" },
 	held_invoices: { valueType: "number", icon: "mdi-pause-circle-outline" },
@@ -41,7 +42,8 @@ function rankedProducts(slice) {
 
 export const CATALOG = {
 	total_net_sales: cardEntry("total_net_sales", () => __("Total Net Sales")),
-	bill_count: cardEntry("bill_count", () => __("Bills")),
+	bill_count: cardEntry("bill_count", () => __("Invoices")),
+	average_basket: cardEntry("average_basket", () => __("Average Basket")),
 	loyalty_redemptions: cardEntry("loyalty_redemptions", () => __("Loyalty")),
 	total_returns: cardEntry("total_returns", () => __("Returns")),
 	held_invoices: cardEntry("held_invoices", () => __("Held")),
@@ -87,7 +89,14 @@ export const CATALOG = {
 				columns: [
 					{ key: "rank", label: "#", width: "34px" },
 					{ key: "item_name", label: __("Product"), width: "minmax(0, 1fr)" },
-					{ key: "total_qty", label: __("Qty"), align: "right", width: "76px", format: formatNumber },
+					{
+						key: "total_sales_bar",
+						label: __("Share of sales"),
+						bar: true,
+						barValueKey: "total_sales",
+						width: "minmax(80px, 0.8fr)",
+					},
+					{ key: "total_qty", label: __("Qty"), align: "right", width: "60px", format: formatNumber },
 					{
 						key: "total_sales",
 						label: __("Sales"),
@@ -143,6 +152,30 @@ export const CATALOG = {
 					legendMode: "html",
 				};
 			},
+		},
+	},
+
+	recent_invoices: {
+		defaultType: "table",
+		defaultTitle: () => __("Recent invoices"),
+		resolvers: {
+			table: (slice) => ({
+				previewLimit: 8,
+				rows: slice || [],
+				columns: [
+					{ key: "name", label: __("Invoice"), width: "minmax(120px, 1.2fr)" },
+					{ key: "customer", label: __("Customer"), width: "minmax(100px, 1.2fr)" },
+					{ key: "time", label: __("Time"), width: "64px" },
+					{
+						key: "grand_total",
+						label: __("Amount"),
+						align: "right",
+						width: "100px",
+						format: formatCurrency,
+					},
+					{ key: "status", label: __("Status"), tag: true, width: "100px" },
+				],
+			}),
 		},
 	},
 
