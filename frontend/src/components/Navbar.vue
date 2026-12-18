@@ -5,10 +5,24 @@
       <!-- Presentational only: v-toolbar-title is flex:1, so a click handler here covers the whole empty app-bar strip. -->
       <v-toolbar-title class="stylish-brand">
         <div class="brand-container-modern">
-          <!-- POSpire branding (first) -->
+          <!-- Client branding (left) -->
+          <div class="client-brand-section">
+            <div class="brand-icon" v-if="company_img && company_img !== '/assets/erpnext/images/erpnext-logo.svg'">
+              <v-avatar size="36" class="client-logo">
+                <v-img :src="company_img"></v-img>
+              </v-avatar>
+            </div>
+            <span class="client-brand-name">{{ company }}</span>
+          </div>
+
+          <!-- Divider -->
+          <div class="brand-divider"></div>
+
+          <!-- POSpire branding (right) -->
           <div class="pospire-brand-section">
+            <span class="powered-by-text">Powered by</span>
             <div class="pospire-logo-animated">
-              <svg width="28" height="28" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" class="pospire-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" class="pospire-icon">
                 <rect x="4" y="8" width="20" height="14" rx="3" fill="#34495E"/>
                 <rect x="7" y="11" width="10" height="3" rx="1.5" fill="#00BCD4"/>
                 <circle cx="8.5" cy="17.5" r="1" fill="#E2E8F0"/>
@@ -27,20 +41,6 @@
                 <span class="pospire-pos">POS</span><span class="pospire-pire">pire</span>
               </span>
             </div>
-          </div>
-
-          <!-- Divider -->
-          <div class="brand-divider"></div>
-
-          <!-- Client branding -->
-          <div class="client-brand-section">
-            <div class="brand-icon" v-if="company_img && company_img !== '/assets/erpnext/images/erpnext-logo.svg'">
-              <v-avatar size="32" class="client-logo">
-                <v-img :src="company_img"></v-img>
-              </v-avatar>
-            </div>
-            <v-icon v-else class="client-store-icon" size="24" aria-hidden="true">mdi-storefront-outline</v-icon>
-            <span class="client-brand-name">{{ company }}</span>
           </div>
         </div>
       </v-toolbar-title>
@@ -478,7 +478,7 @@ export default {
 /* Header Styles */
 .modern-header {
   background: var(--pos-surface) !important;
-  border-bottom: 1px solid var(--pos-border) !important;
+  border-bottom: 1px solid var(--pos-divider) !important;
   padding: 0 var(--pos-space-4) 0 0;
   height: var(--pos-header-height);
   max-height: var(--pos-header-height);
@@ -524,8 +524,12 @@ export default {
 .brand-container-modern {
   display: inline-flex;
   align-items: center;
-  gap: var(--pos-space-3);
-  padding: 0 var(--pos-space-2);
+  gap: 10px;
+  padding: 6px 16px;
+  background: color-mix(in srgb, rgb(var(--v-theme-primary)) 8%, transparent);
+  border-radius: 10px;
+  border: 1px solid rgba(0, 188, 212, 0.15);
+  transition: all 0.3s ease;
   max-width: 100%;
   flex-shrink: 1;
   min-width: 0;
@@ -559,15 +563,11 @@ export default {
   flex-shrink: 1;
 }
 
-.client-store-icon {
-  color: var(--pos-primary-text) !important;
-}
-
 .client-brand-name {
   font-family: 'Inter', sans-serif;
-  font-size: var(--pos-font-title);
+  font-size: 1.35rem;
   font-weight: 600;
-  color: var(--pos-text);
+  color: var(--pospire-text-primary);
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -582,9 +582,9 @@ export default {
 
 .brand-divider {
   width: 1px;
-  height: 32px;
-  background: var(--pos-border);
-  margin: 0 var(--pos-space-2);
+  height: 28px;
+  background: linear-gradient(180deg, transparent, var(--pospire-border), transparent);
+  margin: 0 12px;
 }
 
 /* POSpire branding section */
@@ -616,23 +616,38 @@ export default {
 
 .pospire-pos {
   font-family: 'Inter', sans-serif;
-  font-size: 1.375rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  color: var(--pos-text);
+  color: var(--pospire-text-primary);
   letter-spacing: -0.3px;
 }
 
 .pospire-pire {
   font-family: 'Inter', sans-serif;
-  font-size: 1.375rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  color: var(--pos-primary-text);
+  color: var(--pospire-text-muted);
   letter-spacing: -0.2px;
+  transition: color 0.3s ease;
+}
+.pospire-brand-section:hover .pospire-pire {
+  color: #00BCD4;
+}
+.powered-by-text {
+  font-size: 0.6rem;
+  color: var(--pospire-text-faint);
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.brand-container-modern:hover {
+  background: linear-gradient(135deg, rgba(0, 188, 212, 0.12) 0%, rgba(52, 73, 94, 0.08) 100%);
+  border-color: rgba(0, 188, 212, 0.25);
 }
 
-/* Pulse animation for POSpire checkmark circle */
+/* The logo dot no longer pulses: an always-on animation in the header pulls the cashier's eye. */
 .pulse-circle {
-  animation: pospirePulse 2s ease-in-out infinite;
+  animation: none;
   transform-origin: 28px 12px;
 }
 
@@ -794,6 +809,12 @@ export default {
   to { transform: rotate(360deg); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .status-chip__spin {
+    animation: none;
+  }
+}
+
 .theme-toggle-wrapper {
   margin-right: 10px;
   height: 100%;
@@ -920,7 +941,7 @@ export default {
 .nav-item.v-list-item--active {
    background: var(--active-gradient) !important;
   color: white !important;
-  box-shadow: 0 4px 8px rgba(59, 130, 246, 0.3);
+  box-shadow: none;
 }
 
 .nav-icon-container {
@@ -982,11 +1003,12 @@ export default {
 @media (max-width: 1200px) {
   .client-brand-name {
     max-width: 220px;
-    font-size: 1.125rem;
+    font-size: 1.2rem;
   }
 
   .brand-container-modern {
     gap: 8px;
+    padding: 6px 12px;
   }
 
   .pospire-name {
@@ -997,28 +1019,45 @@ export default {
 @media (max-width: 960px) {
   .client-brand-name {
     max-width: 180px;
-    font-size: 1.125rem;
+    font-size: 1.1rem;
   }
 
   .brand-divider {
-    margin: 0 4px;
+    margin: 0 8px;
     height: 24px;
+  }
+
+  .pospire-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .powered-by-text {
+    font-size: 0.55rem;
   }
 
   .pospire-pos,
   .pospire-pire {
-    font-size: 1.125rem;
+    font-size: 0.8rem;
   }
 }
 
-/* Compact: the client name is lower priority than the POSpire logo and the status chips. */
 @media (max-width: 768px) {
-  .client-brand-section {
+  .pospire-brand-section {
     display: none;
   }
 
   .brand-divider {
     display: none;
+  }
+
+  .client-brand-name {
+    max-width: 180px;
+    font-size: 1.2rem;
+  }
+
+  .brand-container-modern {
+    padding: 6px 12px;
   }
 }
 
@@ -1040,8 +1079,14 @@ export default {
 
 /* Tablet and below: status chips drop their words and keep the icon; the title attribute still explains them. */
 @media (max-width: 1000px) {
+  /* Visually hidden, still read by screen readers (display: none would drop the name). */
   .status-chip__text {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .status-chip.v-chip {

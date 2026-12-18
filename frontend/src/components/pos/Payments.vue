@@ -1904,8 +1904,10 @@ export default {
 	box-shadow: none !important;
 }
 
-.payment-method-btn:hover {
-	transform: none !important;
+@media (hover: hover) and (pointer: fine) {
+	.payment-method-btn:hover {
+		transform: none !important;
+	}
 }
 
 .pyments :deep(input) {
@@ -1947,12 +1949,14 @@ export default {
 	font-weight: 700;
 }
 
-.pos-submit-btn.v-btn:hover {
-	background: var(--pos-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+	.pos-submit-btn.v-btn:hover {
+		background: var(--pos-primary-hover);
+	}
 }
 
 .pos-submit-btn.v-btn.v-btn--disabled {
-	background: var(--pos-border);
+	background: var(--pos-divider);
 	color: var(--pos-text-secondary);
 	box-shadow: none;
 	opacity: 1;
@@ -1971,8 +1975,10 @@ export default {
 	font-weight: 600;
 }
 
-.pos-pay-secondary.v-btn:hover {
-	border-color: var(--pos-primary);
+@media (hover: hover) and (pointer: fine) {
+	.pos-pay-secondary.v-btn:hover {
+		border-color: var(--pos-primary);
+	}
 }
 
 .pos-pay-secondary--danger.v-btn {

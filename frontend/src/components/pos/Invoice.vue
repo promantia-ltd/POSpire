@@ -400,16 +400,28 @@
 
 					<template v-slot:item.actions="{ item }">
 						<div class="pos-cart-actions">
-						<v-btn
-							variant="text"
-							size="small"
-							icon
-							class="pos-edit-btn"
-							:aria-label="__('Edit item')"
-							@click.stop="toggle_row_edit(item)"
+						<!-- Opens the item detail row (UOM, discount %, price list rate, batch/serial), the old expand chevron. -->
+						<v-tooltip
+							:text="expanded.includes(item.posa_row_id) ? __('Hide item details') : __('Edit item details')"
+							location="top"
 						>
-							<v-icon>mdi-pencil-outline</v-icon>
-						</v-btn>
+							<template v-slot:activator="{ props }">
+								<v-btn
+									v-bind="props"
+									variant="text"
+									size="small"
+									icon
+									class="pos-edit-btn"
+									:aria-label="__('Edit item')"
+									:aria-expanded="expanded.includes(item.posa_row_id) ? 'true' : 'false'"
+									@click.stop="toggle_row_edit(item)"
+								>
+									<v-icon>{{
+										expanded.includes(item.posa_row_id) ? "mdi-chevron-up" : "mdi-pencil-outline"
+									}}</v-icon>
+								</v-btn>
+							</template>
+						</v-tooltip>
 						<v-tooltip :text="__('Delete Item')" location="top">
 							<template v-slot:activator="{ props }">
 								<v-btn
@@ -975,102 +987,85 @@
 					</template>
 				</v-data-table>
 			</div>
-			<div v-if="cartItemCount > 0" class="pos-cart-strip">
-				<span>{{ cartItemCount }} {{ cartItemCount === 1 ? __("Item") : __("Items") }}</span>
-				<span class="pos-cart-strip__sep" aria-hidden="true"></span>
-				<span>{{ __("Total Qty") }}: {{ formatFloat(total_qty) }}</span>
-			</div>
 		</v-card>
 			<v-card
 				class="cards mb-0 py-0 pos-invoice-footer pos-footer-section"
 				:elevation="0"
 			>
 				<div class="pos-footer-grid">
+					<!-- Field grid as on version_16_dev: Total Qty / Additional Discount / Items Discounts / Total -->
 					<div class="pos-totals">
-						<div class="pos-sum-rows">
-							<div class="pos-sum-row">
-								<span class="pos-sum-row__label">{{ __("Items") }}</span>
-								<span class="pos-sum-row__value">
-									{{ cartItemCount }} {{ cartItemCount === 1 ? __("line") : __("lines") }},
-									{{ __("Qty") }} {{ formatFloat(total_qty) }}
-								</span>
-								<!-- Read-only field kept for its "Total Qty" label (screen readers, e2e tests); hidden visually -->
-								<v-text-field
-									class="pos-sr-only"
-									:model-value="formatFloat(total_qty)"
-									:label="__('Total Qty')"
-									readonly
-									hide-details
-									tabindex="-1"
-								></v-text-field>
-							</div>
-							<div class="pos-sum-row">
-								<span class="pos-sum-row__label">{{ __("Item discounts") }}</span>
-								<span class="pos-sum-row__value pos-sum-row__value--muted">
-									<template v-if="total_items_discount_amount > 0">&minus;</template>
-									{{ currencySymbol(pos_profile.currency) }}
-									{{ formatCurrency(total_items_discount_amount) }}
-								</span>
-							</div>
-							<div class="pos-sum-row">
-								<span class="pos-sum-row__label">
-									{{
-										pos_profile.posa_use_percentage_discount
-											? __("Additional discount %")
-											: __("Additional discount")
-									}}
-								</span>
-								<v-text-field
-									v-if="!pos_profile.posa_use_percentage_discount"
-									class="pos-sum-input"
-									:key="'add-disc-' + approval_rejection_key"
-									:model-value="formatCurrency(discount_amount)"
-									@change="on_additional_discount_change($event)"
-									:rules="[isNumber]"
-									:aria-label="__('Additional Discount')"
-									ref="discount"
-									variant="outlined"
-									density="compact"
-									hide-details
-									color="primary"
-									:prefix="currencySymbol(pos_profile.currency)"
-									:disabled="
-										!pos_profile.posa_allow_user_to_edit_additional_discount ||
-										discount_percentage_offer_name
-											? true
-											: false
-									"
-								></v-text-field>
-								<v-text-field
-									v-if="pos_profile.posa_use_percentage_discount"
-									class="pos-sum-input"
-									v-model="additional_discount_percentage"
-									@focus="prev_additional_discount_pct = additional_discount_percentage"
-									@change="on_additional_discount_percentage_change"
-									@blur="format_discount_input"
-									:rules="[isNumber]"
-									:aria-label="__('Additional Discount %')"
-									ref="percentage_discount"
-									variant="outlined"
-									density="compact"
-									color="primary"
-									hide-details
-									suffix="%"
-									:disabled="
-										!pos_profile.posa_allow_user_to_edit_additional_discount ||
-										discount_percentage_offer_name
-									"
-								></v-text-field>
-							</div>
-						</div>
-						<!-- Label stays "Total": it is the cart subtotal, before any tax added at payment. -->
-						<div class="pos-total-box">
-							<span class="pos-total-box__label">{{ __("Total") }}</span>
-							<span class="pos-total-box__amount">
-								{{ currencySymbol(pos_profile.currency) }}{{ formatCurrency(subtotal) }}
-							</span>
-							<span class="pos-total-box__note">{{ __("Tax is added on the payment screen") }}</span>
-						</div>
+						<v-text-field
+							class="pos-foot-field"
+							:model-value="formatFloat(total_qty)"
+							:label="__('Total Qty')"
+							variant="outlined"
+							density="compact"
+							readonly
+							hide-details
+						></v-text-field>
+						<v-text-field
+							v-if="!pos_profile.posa_use_percentage_discount"
+							class="pos-foot-field"
+							:key="'add-disc-' + approval_rejection_key"
+							:model-value="formatCurrency(discount_amount)"
+							@change="on_additional_discount_change($event)"
+							:rules="[isNumber]"
+							:label="__('Additional Discount')"
+							ref="discount"
+							variant="outlined"
+							density="compact"
+							hide-details
+							color="primary"
+							:prefix="currencySymbol(pos_profile.currency)"
+							:disabled="
+								!pos_profile.posa_allow_user_to_edit_additional_discount ||
+								discount_percentage_offer_name
+									? true
+									: false
+							"
+						></v-text-field>
+						<v-text-field
+							v-if="pos_profile.posa_use_percentage_discount"
+							class="pos-foot-field"
+							v-model="additional_discount_percentage"
+							@focus="prev_additional_discount_pct = additional_discount_percentage"
+							@change="on_additional_discount_percentage_change"
+							@blur="format_discount_input"
+							:rules="[isNumber]"
+							:label="__('Additional Discount %')"
+							ref="percentage_discount"
+							variant="outlined"
+							density="compact"
+							color="primary"
+							hide-details
+							suffix="%"
+							:disabled="
+								!pos_profile.posa_allow_user_to_edit_additional_discount ||
+								discount_percentage_offer_name
+							"
+						></v-text-field>
+						<v-text-field
+							class="pos-foot-field"
+							:model-value="formatCurrency(total_items_discount_amount)"
+							:prefix="currencySymbol(pos_profile.currency)"
+							:label="__('Items Discounts')"
+							variant="outlined"
+							density="compact"
+							readonly
+							hide-details
+						></v-text-field>
+						<!-- Cart subtotal, before any tax added at payment. -->
+						<v-text-field
+							class="pos-foot-field pos-foot-field--total"
+							:model-value="formatCurrency(subtotal)"
+							:prefix="currencySymbol(pos_profile.currency)"
+							:label="__('Total')"
+							variant="outlined"
+							density="compact"
+							readonly
+							hide-details
+						></v-text-field>
 					</div>
 
 					<div class="pos-actions">
@@ -1313,7 +1308,6 @@ export default {
 	},
 
 	computed: {
-		/** Rows the cashier can see in the cart (soft-deleted ones are hidden). */
 		/** The Offer? column only matters when the cart holds an offer or replacement row. */
 		cart_headers() {
 			const w = this.cartWidth;
@@ -4895,7 +4889,7 @@ export default {
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
 	height: 40px !important;
-	border-bottom: 1px solid var(--pos-border) !important;
+	border-bottom: 1px solid var(--pos-divider) !important;
 }
 
 :deep(.v-data-table tbody tr) {
@@ -4903,11 +4897,13 @@ export default {
 }
 
 :deep(.v-data-table tbody td) {
-	border-bottom: 1px solid var(--pos-border) !important;
+	border-bottom: 1px solid var(--pos-divider) !important;
 }
 
-:deep(.v-data-table tbody tr:hover) {
-	background: var(--pos-primary-tint) !important;
+@media (hover: hover) and (pointer: fine) {
+	:deep(.v-data-table tbody tr:hover) {
+		background: var(--pos-primary-tint) !important;
+	}
 }
 
 .pos-cart-item {
@@ -5024,10 +5020,15 @@ export default {
 	display: inline-block;
 	padding: 2px 8px;
 	border-radius: 999px;
-	background: rgba(22, 163, 74, 0.14);
+	background: var(--pos-success-tint);
 	color: #15803d;
 	font-size: var(--pos-font-meta);
-	font-weight: 600;
+	font-weight: 700;
+}
+
+/* #15803d is the light-theme green for small text (4.5:1 on the tint); dark theme uses its own green. */
+.v-theme--dark .pos-discount-pill {
+	color: var(--pos-success);
 }
 
 .pos-discount-none {
@@ -5046,9 +5047,11 @@ export default {
 	background: transparent !important;
 }
 
-.pos-num-field:hover :deep(.v-field__outline *),
-.pos-num-field :deep(.v-field--focused .v-field__outline *) {
-	border-color: var(--pos-border);
+@media (hover: hover) and (pointer: fine) {
+	.pos-num-field:hover :deep(.v-field__outline *),
+	.pos-num-field :deep(.v-field--focused .v-field__outline *) {
+		border-color: var(--pos-border);
+	}
 }
 
 .pos-cart-name {
@@ -5079,26 +5082,6 @@ export default {
 	text-align: center;
 }
 
-.pos-cart-strip {
-	flex: 0 0 auto;
-	padding: var(--pos-space-2) var(--pos-space-4);
-	background: var(--pos-bg);
-	border-top: 1px solid var(--pos-border);
-	color: var(--pos-text-secondary);
-	font-size: var(--pos-font-body);
-	font-weight: 500;
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: var(--pos-space-3);
-}
-
-.pos-cart-strip__sep {
-	width: 1px;
-	height: 14px;
-	background: var(--pos-border);
-}
-
 /* Footer: totals on the left, actions on the right */
 .pos-invoice-footer.pos-footer-section {
 	background: var(--pos-surface) !important;
@@ -5110,7 +5093,7 @@ export default {
 
 .pos-footer-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--pos-space-3);
 	align-items: stretch;
 }
@@ -5124,87 +5107,34 @@ export default {
 
 .pos-totals {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: var(--pos-space-3);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--pos-space-3) var(--pos-space-2);
+	align-content: start;
 	min-width: 0;
-	align-items: stretch;
+	padding-top: 6px; /* room for the floating outlined labels */
 }
 
-.pos-sum-rows {
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: var(--pos-space-2);
-	min-width: 0;
-}
-
-.pos-sum-row {
-	position: relative;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--pos-space-2);
-	font-size: var(--pos-font-body);
-	color: var(--pos-text-secondary);
-}
-
-.pos-sum-row__value {
-	color: var(--pos-text);
+.pos-foot-field :deep(input) {
+	text-align: right;
 	font-weight: 600;
-	text-align: right;
+	color: var(--pos-text);
 }
 
-.pos-sum-row__value--muted {
+.pos-foot-field :deep(.v-field__prefix),
+.pos-foot-field :deep(.v-field__suffix) {
 	color: var(--pos-text-secondary);
 }
 
-.pos-sum-input {
-	flex: 0 0 110px;
-	max-width: 110px;
-}
-
-.pos-sum-input :deep(input) {
-	text-align: right;
-}
-
-.pos-sr-only {
-	position: absolute !important;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip: rect(0 0 0 0);
-	white-space: nowrap;
-	opacity: 0;
-	pointer-events: none;
-}
-
-.pos-total-box {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-end;
-	justify-content: center;
-	gap: 2px;
-	padding: var(--pos-space-3);
-	border-radius: var(--pos-radius-md);
+.pos-foot-field--total :deep(.v-field) {
 	background: var(--pos-primary-tint);
 }
 
-.pos-total-box__label {
-	font-size: var(--pos-font-body);
-	color: var(--pos-text-secondary);
-}
-
-.pos-total-box__amount {
-	font-size: var(--pos-font-total);
-	font-weight: 700;
-	line-height: 1.2;
+.pos-foot-field--total :deep(input),
+.pos-foot-field--total :deep(.v-field__prefix) {
 	color: var(--pos-primary-text);
-}
-
-.pos-total-box__note {
-	font-size: var(--pos-font-meta);
-	color: var(--pos-text-secondary);
-	text-align: right;
+	font-weight: 700;
+	font-size: 18px;
+	opacity: 1;
 }
 
 .pos-actions {
@@ -5213,7 +5143,7 @@ export default {
 
 .pos-actions__grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: var(--pos-space-2);
 }
 
@@ -5231,8 +5161,10 @@ export default {
 	font-weight: 600;
 }
 
-.pos-action-btn.v-btn:hover {
-	border-color: var(--pos-primary);
+@media (hover: hover) and (pointer: fine) {
+	.pos-action-btn.v-btn:hover {
+		border-color: var(--pos-primary);
+	}
 }
 
 .pos-action-btn--danger.v-btn {
@@ -5256,8 +5188,10 @@ export default {
 	letter-spacing: 0.2px;
 }
 
-.pos-pay-btn.v-btn:hover {
-	background: var(--pos-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+	.pos-pay-btn.v-btn:hover {
+		background: var(--pos-primary-hover);
+	}
 }
 
 .pos-pay-btn__label {
@@ -5266,7 +5200,7 @@ export default {
 }
 
 .pos-pay-btn.v-btn.v-btn--disabled {
-	background: var(--pos-border) !important;
+	background: var(--pos-divider) !important;
 	color: var(--pos-text-secondary) !important;
 	box-shadow: none;
 	opacity: 1;
@@ -5279,12 +5213,8 @@ export default {
 }
 
 @container (max-width: 520px) {
-	.pos-totals {
+	.pos-footer-grid {
 		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.pos-actions__grid {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 
@@ -5292,10 +5222,6 @@ export default {
 	.pos-pay-btn.v-btn,
 	.pos-action-btn.v-btn {
 		min-height: 48px;
-	}
-
-	.pos-cart-strip {
-		justify-content: space-between;
 	}
 }
 </style>

@@ -1,11 +1,12 @@
 import frappe
-from frappe.utils import cint, flt, get_datetime, now_datetime
+from frappe.utils import cint, flt, get_datetime, get_time, now_datetime
 
 
 def _empty_cards():
 	return {
 		"total_net_sales": 0,
 		"bill_count": 0,
+		"average_basket": 0,
 		"loyalty_redemptions": 0,
 		"total_returns": 0,
 		"held_invoices": 0,
@@ -207,9 +208,11 @@ def _get_shift_cards(pos_opening_shift):
 		pos_opening_shift,
 		"custom_cancelled_count",
 	)
+	bill_count = cint(row.bill_count)
 	return {
 		"total_net_sales": flt(row.total_net_sales),
-		"bill_count": cint(row.bill_count),
+		"bill_count": bill_count,
+		"average_basket": flt(row.total_net_sales) / bill_count if bill_count else 0,
 		"loyalty_redemptions": flt(row.loyalty_redemptions),
 		"total_returns": flt(row.total_returns),
 		"held_invoices": cint(row.held_invoices),
@@ -367,15 +370,16 @@ def _get_recent_invoices(pos_opening_shift, limit=8):
 		"""
 		SELECT
 			si.name,
-			si.customer,
+			COALESCE(NULLIF(si.customer_name, ''), si.customer) AS customer,
 			si.grand_total,
 			si.status,
-			si.creation
+			si.posting_date,
+			si.posting_time
 		FROM `tabSales Invoice` si
 		WHERE si.is_pos = 1
 			AND si.posa_pos_opening_shift = %(shift)s
-			AND si.docstatus IN (0, 1, 2)
-		ORDER BY si.creation DESC
+			AND si.docstatus = 1
+		ORDER BY si.posting_date DESC, si.posting_time DESC, si.creation DESC
 		LIMIT %(limit)s
 		""",
 		{"shift": pos_opening_shift, "limit": cint(limit)},
@@ -388,7 +392,8 @@ def _get_recent_invoices(pos_opening_shift, limit=8):
 			"customer": row.customer,
 			"grand_total": flt(row.grand_total),
 			"status": row.status,
-			"time": row.creation.strftime("%H:%M") if row.creation else "",
+			# posting_time, not creation: an offline sale is created on the server only when it syncs.
+			"time": get_time(row.posting_time).strftime("%H:%M") if row.posting_time else "",
 		}
 		for row in rows
 	]
@@ -491,7 +496,7 @@ def _number_card(data_key):
 		"variant": None,
 		"title": None,
 		"icon": None,
-		"column_span": 4,
+		"column_span": 2,
 	}
 
 
@@ -509,15 +514,16 @@ def _widget(widget_type, data_key, variant=None):
 DEFAULT_DASHBOARD_LAYOUT = [
 	_number_card("total_net_sales"),
 	_number_card("bill_count"),
-	_number_card("loyalty_redemptions"),
+	_number_card("average_basket"),
 	_number_card("total_returns"),
 	_number_card("held_invoices"),
 	_number_card("cancelled_invoices"),
-	_widget("Chart", "hourly_sales", "line"),
+	_widget("Chart", "hourly_sales", "bar"),
 	_widget("Chart", "payment_distribution", "donut"),
 	_widget("Table", "top_products"),
 	_widget("Table", "top_categories"),
 	_widget("Table", "shift_summary"),
+	_widget("Table", "recent_invoices"),
 ]
 
 _WIDGET_TYPE_MAP = {

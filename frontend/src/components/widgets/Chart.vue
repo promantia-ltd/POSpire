@@ -44,6 +44,10 @@ import {
 } from "chart.js";
 import { PRIMARY, CATEGORICAL } from "./palette";
 
+// Canvas text does not inherit CSS fonts; use the bundled Inter like the rest of the app.
+const CHART_FONT = '"InterVar", "Inter", system-ui, sans-serif';
+ChartJS.defaults.font.family = CHART_FONT;
+
 ChartJS.register(
 	Title,
 	Tooltip,
@@ -189,10 +193,10 @@ export default {
 				ctx.textAlign = "center";
 				ctx.textBaseline = "middle";
 				ctx.fillStyle = themeColors.value.muted;
-				ctx.font = "600 11px sans-serif";
+				ctx.font = `600 11px ${CHART_FONT}`;
 				ctx.fillText(__("Total"), cx, cy - 10);
 				ctx.fillStyle = themeColors.value.text;
-				ctx.font = "700 17px sans-serif";
+				ctx.font = `700 17px ${CHART_FONT}`;
 				ctx.fillText(props.valueFormat(total), cx, cy + 9);
 				ctx.restore();
 			},

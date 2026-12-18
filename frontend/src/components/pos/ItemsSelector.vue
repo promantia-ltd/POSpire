@@ -1642,8 +1642,10 @@ export default {
 	transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.pos-chip:hover {
-	border-color: var(--pos-primary);
+@media (hover: hover) and (pointer: fine) {
+	.pos-chip:hover {
+		border-color: var(--pos-primary);
+	}
 }
 
 .pos-chip:focus-visible {
@@ -1691,9 +1693,11 @@ export default {
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.pos-product-card:hover {
-	border-color: var(--pos-primary);
-	box-shadow: var(--pos-shadow-md);
+@media (hover: hover) and (pointer: fine) {
+	.pos-product-card:hover {
+		border-color: var(--pos-primary);
+		box-shadow: var(--pos-shadow-md);
+	}
 }
 
 .pos-product-card:focus-visible {
@@ -1885,8 +1889,10 @@ export default {
 	font-weight: 500;
 }
 
-.pos-footer-btn.v-btn:hover {
-	border-color: var(--pos-primary);
+@media (hover: hover) and (pointer: fine) {
+	.pos-footer-btn.v-btn:hover {
+		border-color: var(--pos-primary);
+	}
 }
 
 .enhanced-action-btn {

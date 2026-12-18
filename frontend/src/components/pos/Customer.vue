@@ -439,9 +439,11 @@ export default {
 	width: 44px;
 }
 
-.pos-customer-add.v-btn:hover,
-.pos-customer-edit.v-btn:hover {
-	border-color: var(--pos-primary);
+@media (hover: hover) and (pointer: fine) {
+	.pos-customer-add.v-btn:hover,
+	.pos-customer-edit.v-btn:hover {
+		border-color: var(--pos-primary);
+	}
 }
 
 .pos-customer-add.v-btn:focus-visible,

@@ -19,22 +19,27 @@ import { computed, onMounted, ref } from "vue";
 import { call, unwrapStale } from "@/utils/call";
 import WidgetRenderer from "@/components/widgets/WidgetRenderer.vue";
 
+// Every card the server can return. A site's POS Dashboard Settings may still
+// show Loyalty, so it stays bound even though the default layout drops it.
 const CARD_KEYS = [
 	"total_net_sales",
 	"bill_count",
 	"average_basket",
+	"loyalty_redemptions",
 	"total_returns",
 	"held_invoices",
 	"cancelled_invoices",
 ];
+
+const DEFAULT_CARD_KEYS = CARD_KEYS.filter((key) => key !== "loyalty_redemptions");
 
 // Client-side fallback that mirrors the server default in
 // dashboard.py::DEFAULT_DASHBOARD_LAYOUT. Used only when the layout endpoint
 // is unreachable (offline first load or server error) so the dashboard still
 // renders instead of going blank.
 const DEFAULT_LAYOUT = [
-	...CARD_KEYS.map((key) => ({ widget_type: "number-card", data_key: key, column_span: 2 })),
-	{ widget_type: "chart", data_key: "hourly_sales", variant: "line", column_span: 6 },
+	...DEFAULT_CARD_KEYS.map((key) => ({ widget_type: "number-card", data_key: key, column_span: 2 })),
+	{ widget_type: "chart", data_key: "hourly_sales", variant: "bar", column_span: 6 },
 	{ widget_type: "chart", data_key: "payment_distribution", variant: "donut", column_span: 6 },
 	{ widget_type: "table", data_key: "top_products", column_span: 6 },
 	{ widget_type: "table", data_key: "top_categories", column_span: 6 },
@@ -42,32 +47,11 @@ const DEFAULT_LAYOUT = [
 	{ widget_type: "table", data_key: "recent_invoices", column_span: 6 },
 ];
 
-// Presentation-only normalisation of whatever layout the server returns:
-// Loyalty is replaced by Average Basket, Hourly Sales is drawn as bars, and the
-// Recent invoices table is appended when the saved layout predates it.
-function normaliseLayout(items) {
-	const mapped = items.map((item) => {
-		if (item.widget_type === "number-card" || item.widget_type === "Number Card") {
-			item = { ...item, column_span: 2 };
-		}
-		if (item.data_key === "loyalty_redemptions") {
-			return { ...item, data_key: "average_basket", title: null, icon: null };
-		}
-		if (item.data_key === "hourly_sales") return { ...item, variant: "bar" };
-		return item;
-	});
-	// Recent invoices sits right after Shift Summary, half width.
-	const rest = mapped.filter((item) => item.data_key !== "recent_invoices");
-	const recent = { widget_type: "table", data_key: "recent_invoices", column_span: 6 };
-	const at = rest.findIndex((item) => item.data_key === "shift_summary");
-	rest.splice(at === -1 ? rest.length : at + 1, 0, recent);
-	return rest;
-}
-
 const PREVIOUS_ZERO_LABELS = {
 	total_net_sales: "Previous Shift had no Net Sales",
 	bill_count: "Previous Shift had no Bills",
-	average_basket: "Net sales per invoice",
+	average_basket: "Previous Shift had no Sales",
+	loyalty_redemptions: "Previous Shift had no Loyalty Redemptions",
 	total_returns: "Previous Shift had no Returns",
 	held_invoices: "Previous Shift had no Held Invoices",
 	cancelled_invoices: "Previous Shift had no Cancelled Invoices",
@@ -117,12 +101,12 @@ export default {
 					cacheKey: "dashboard.layout",
 				});
 				const result = unwrapStale(response);
-				layout.value = normaliseLayout(Array.isArray(result) && result.length ? result : DEFAULT_LAYOUT);
+				layout.value = Array.isArray(result) && result.length ? result : DEFAULT_LAYOUT;
 			} catch (err) {
 				if (err?.name !== "OfflineReadUnavailable") {
 					console.error("[Dashboard] failed to load layout", err);
 				}
-				layout.value = normaliseLayout(DEFAULT_LAYOUT);
+				layout.value = DEFAULT_LAYOUT;
 			}
 		}
 

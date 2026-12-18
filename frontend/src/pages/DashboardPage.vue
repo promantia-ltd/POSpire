@@ -68,7 +68,9 @@ export default {
 .dashboard-skin :deep(table tbody tr) {
   transition: background-color 0.15s ease;
 }
-.dashboard-skin :deep(table tbody tr:hover) {
-  background: var(--pos-primary-tint, rgba(0, 175, 193, 0.08));
+@media (hover: hover) and (pointer: fine) {
+  .dashboard-skin :deep(table tbody tr:hover) {
+    background: var(--pos-primary-tint, rgba(0, 175, 193, 0.08));
+  }
 }
 </style>

@@ -31,13 +31,14 @@ const vuetify = createVuetify({
 			light: {
 				colors: {
 					background: "#FFFFFF",
+					// POSpire UI redesign palette (Redmine #35402). Same values as the --pos-* tokens.
 					primary: "#0097A7",
-					secondary: "#00BCD4",
-					accent: "#9575CD",
-					success: "#66BB6A",
-					info: "#2196F3",
-					warning: "#FF9800",
-					error: "#E86674",
+					secondary: "#00AFC1",
+					accent: "#087F8C",
+					success: "#16A34A",
+					info: "#0097A7",
+					warning: "#D97706",
+					error: "#DC2626",
 					orange: "#E65100",
 					golden: "#A68C59",
 					badge: "#F5528C",
