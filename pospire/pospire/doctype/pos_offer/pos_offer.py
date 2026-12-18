@@ -11,47 +11,11 @@ COMBO = "Combo"
 COMBO_PRICE_FIXED = "Set Fixed Price"
 COMBO_PRICE_PERCENT = "Set Percentage Off"
 
-# Fields the standard-offer rules look at. The rules below used to live only in
-# pos_offer.js, so offers saved earlier may break them. They are enforced for new
-# offers and when one of these fields changes, so an old offer is not blocked
-# by an unrelated edit (for example disabling it).
-_STANDARD_RULE_FIELDS = (
-	"apply_on",
-	"offer",
-	"discount_type",
-	"given_qty",
-	"min_amt",
-	"loyalty_points",
-)
-
 
 class POSOffer(Document):
 	def validate(self):
 		if self.apply_on == COMBO or self.offer == COMBO:
 			self.validate_combo()
-		elif self._standard_rules_apply():
-			self.validate_standard_offer()
-
-	# ------------------------------------------------------------------
-	# Standard offers (Item Price, Give Product, Grand Total, Loyalty Point)
-	# ------------------------------------------------------------------
-	def _standard_rules_apply(self) -> bool:
-		return self.is_new() or any(self.has_value_changed(f) for f in _STANDARD_RULE_FIELDS)
-
-	def validate_standard_offer(self):
-		if self.apply_on == "Transaction" and not flt(self.min_amt) > 0:
-			frappe.throw(_("Min Amount must be more than zero"))
-
-		if self.offer == "Give Product" and not flt(self.given_qty) > 0:
-			frappe.throw(_("Given Quantity must be more than zero"))
-
-		if self.offer == "Loyalty Point" and not flt(self.loyalty_points) > 0:
-			frappe.throw(_("Loyalty Points must be more than zero"))
-
-		# An empty Discount Type on a Give Product offer charges the free item at
-		# full price, so every offer except Loyalty Point needs one.
-		if self.offer != "Loyalty Point" and not self.discount_type:
-			frappe.throw(_("Discount Type is required for a {0} offer").format(_(self.offer)))
 
 	# ------------------------------------------------------------------
 	# Combo offers
