@@ -166,7 +166,7 @@ class POSOffer(Document):
 			return
 
 		shown = ", ".join(f"{d.name} ({flt(d.max_discount):g}%)" for d in limited[:5])
-		more = _(" and more") if len(limited) > 5 else ""
+		more = " " + _("and more") if len(limited) > 5 else ""
 		frappe.msgprint(
 			_(
 				"These items have a max discount set, so the POS may skip this combo for them "

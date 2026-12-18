@@ -798,10 +798,11 @@ def check_combo_support(template):
 	"""
 	if re.search(r"\bdoc\.combos\b", template or ""):
 		return []
-	return [
+	warning = (
 		"This template won't show combo savings: it does not use doc.combos. "
 		"Receipts stay correct, but the combo name and the saving are not printed."
-	]
+	)
+	return [warning]
 
 
 @frappe.whitelist()
