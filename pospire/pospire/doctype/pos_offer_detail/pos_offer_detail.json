@@ -14,7 +14,8 @@
   "give_item_row_id",
   "offer_applied",
   "coupon_based",
-  "coupon"
+  "coupon",
+  "combo_sets"
  ],
  "fields": [
   {
@@ -91,12 +92,19 @@
    "fieldtype": "Check",
    "label": "Coupon Based",
    "read_only": 1
+  },
+  {
+   "fieldname": "combo_sets",
+   "fieldtype": "Int",
+   "label": "Combo Sets",
+   "read_only": 1,
+   "description": "Complete sets of the combo applied on this invoice."
   }
  ],
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2021-07-25 17:12:41.138596",
+ "modified": "2026-12-10 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "POSpire",
  "name": "POS Offer Detail",

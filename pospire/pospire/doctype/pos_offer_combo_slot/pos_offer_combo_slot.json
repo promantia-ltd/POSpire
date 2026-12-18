@@ -1,0 +1,86 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 10:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "slot_no",
+  "slot_label",
+  "apply_on",
+  "item",
+  "item_group",
+  "qty"
+ ],
+ "fields": [
+  {
+   "columns": 1,
+   "description": "Rows with the same number form one slot.",
+   "fieldname": "slot_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Slot No",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "slot_label",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Slot Label"
+  },
+  {
+   "columns": 2,
+   "default": "Item Group",
+   "fieldname": "apply_on",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Apply On",
+   "options": "Item Code\nItem Group",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "depends_on": "eval:doc.apply_on==\"Item Code\"",
+   "fieldname": "item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item",
+   "mandatory_depends_on": "eval:doc.apply_on==\"Item Code\"",
+   "options": "Item"
+  },
+  {
+   "columns": 2,
+   "depends_on": "eval:doc.apply_on==\"Item Group\"",
+   "description": "Includes all sub-groups.",
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Item Group",
+   "mandatory_depends_on": "eval:doc.apply_on==\"Item Group\"",
+   "options": "Item Group"
+  },
+  {
+   "columns": 1,
+   "default": "1",
+   "description": "Units this slot needs per set.",
+   "fieldname": "qty",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Qty",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-10 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "POSpire",
+ "name": "POS Offer Combo Slot",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

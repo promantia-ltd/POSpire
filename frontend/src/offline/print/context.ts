@@ -34,7 +34,75 @@ export function buildPrintContext(invoice, opts = {}) {
 	// and customer already saw, not whatever's cached now.
 	const precision = invoice.currency_precision ?? printConfig.currency_precision ?? 2;
 
+	// A combo's lines are found from the invoice's Combo rows in posa_offers (each
+	// lists the row ids of its lines), the same way the server-side receipt does
+	// (hardware_manager.annotate_combos). Keep the two in step.
+	const comboByRowId = new Map();
+	const comboRows = [];
+	for (const row of invoice.posa_offers || []) {
+		if (row.offer !== "Combo") continue;
+		let rowIds = [];
+		try {
+			rowIds = JSON.parse(row.items || "[]");
+		} catch {
+			rowIds = [];
+		}
+		for (const id of rowIds) comboByRowId.set(id, row.offer_name);
+		comboRows.push({ row, rowIds });
+	}
+
+	const linesByRowId = new Map();
+	for (const it of invoice.items || []) {
+		if (it.posa_row_id) linesByRowId.set(it.posa_row_id, it);
+	}
+	const combos = comboRows.map(({ row, rowIds }) => {
+		const contents = new Map();
+		let comboPrice = 0;
+		let saving = 0;
+		for (const id of rowIds) {
+			const line = linesByRowId.get(id);
+			if (!line) continue;
+			const code = line.item_code || "";
+			const entry = contents.get(code) || {
+				item_code: code,
+				item_name: line.item_name || code,
+				qty: 0,
+			};
+			entry.qty += flt(line.qty);
+			contents.set(code, entry);
+			comboPrice += line.amount != null && flt(line.amount) ? flt(line.amount) : flt(line.qty) * flt(line.rate);
+			saving += flt(line.qty) * flt(line.discount_amount);
+		}
+		return {
+			name: row.offer_name,
+			title: row.offer_name,
+			sets: Number.parseInt(row.combo_sets, 10) || 1,
+			lines: [...contents.values()],
+			normal_price: flt(comboPrice + saving, precision),
+			combo_price: flt(comboPrice, precision),
+			saving: flt(saving, precision),
+		};
+	});
+
+	// What is inside a pack line: `posa_pack_contents` is stamped on the line by
+	// Invoice.vue::get_invoice_items. Same shape as the server's `annotate_packs`.
+	const packLines = (it) => {
+		let children = [];
+		try {
+			children = JSON.parse(it.posa_pack_contents || "[]");
+		} catch {
+			children = [];
+		}
+		return children.map((child) => ({
+			item_code: child.item_code || "",
+			item_name: child.item_name || child.item_code || "",
+			qty: flt(child.qty) * flt(it.qty),
+		}));
+	};
+
 	const items = (invoice.items || []).map((it) => ({
+		combo_title: comboByRowId.get(it.posa_row_id) || "",
+		pack_lines: packLines(it),
 		item_code: it.item_code || "",
 		item_name: it.item_name || it.item_code || "",
 		qty: flt(it.qty),
@@ -49,6 +117,10 @@ export function buildPrintContext(invoice, opts = {}) {
 	// object, which is not what the template's "Subtotal" line means.
 	const total = flt(
 		items.reduce((sum, it) => sum + it.amount, 0),
+		precision,
+	);
+	const comboSavings = flt(
+		combos.reduce((sum, c) => sum + c.saving, 0),
 		precision,
 	);
 	const discountAmount = flt(invoice.discount_amount || invoice.additional_discount_amount || 0);
@@ -207,6 +279,8 @@ export function buildPrintContext(invoice, opts = {}) {
 		select_print_heading: invoice.select_print_heading || posProfile.select_print_heading || "",
 		items,
 		total,
+		combos,
+		combo_savings: comboSavings,
 		discount_amount: discountAmount,
 		taxes,
 		net_total,

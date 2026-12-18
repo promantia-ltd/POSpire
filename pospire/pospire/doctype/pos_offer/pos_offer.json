@@ -50,7 +50,14 @@
   "discount_percentage",
   "loyalty_point_scheme_section",
   "loyalty_program",
-  "loyalty_points"
+  "loyalty_points",
+  "combo_section",
+  "combo_price_type",
+  "combo_value",
+  "column_break_combo",
+  "combo_priority",
+  "combo_slots_section",
+  "combo_slots"
  ],
  "fields": [
   {
@@ -79,7 +86,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Qualifying Transaction / Item",
-   "options": "\nItem Code\nItem Group\nBrand\nTransaction",
+   "options": "\nItem Code\nItem Group\nBrand\nTransaction\nCombo",
    "reqd": 1
   },
   {
@@ -260,7 +267,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Promo Type",
-   "options": "Item Price\nGive Product\nGrand Total\nLoyalty Point",
+   "options": "Item Price\nGive Product\nGrand Total\nLoyalty Point\nCombo",
    "reqd": 1
   },
   {
@@ -305,10 +312,53 @@
    "fieldname": "coupon_based",
    "fieldtype": "Check",
    "label": "Coupon Code Based"
+  },
+  {
+   "fieldname": "combo_section",
+   "fieldtype": "Section Break",
+   "label": "Combo",
+   "depends_on": "eval:doc.apply_on==\"Combo\""
+  },
+  {
+   "fieldname": "combo_price_type",
+   "fieldtype": "Select",
+   "label": "Combo Pricing",
+   "options": "\nSet Fixed Price\nSet Percentage Off",
+   "mandatory_depends_on": "eval:doc.apply_on==\"Combo\""
+  },
+  {
+   "fieldname": "combo_value",
+   "fieldtype": "Float",
+   "label": "Combo Value",
+   "description": "The fixed price per set, or the percentage off.",
+   "mandatory_depends_on": "eval:doc.apply_on==\"Combo\""
+  },
+  {
+   "fieldname": "column_break_combo",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "combo_priority",
+   "fieldtype": "Int",
+   "label": "Priority",
+   "default": "10",
+   "description": "Lower numbers are applied first."
+  },
+  {
+   "fieldname": "combo_slots_section",
+   "fieldtype": "Section Break",
+   "depends_on": "eval:doc.apply_on==\"Combo\""
+  },
+  {
+   "fieldname": "combo_slots",
+   "fieldtype": "Table",
+   "label": "Combo Slots",
+   "options": "POS Offer Combo Slot",
+   "mandatory_depends_on": "eval:doc.apply_on==\"Combo\""
   }
  ],
  "index_web_pages_for_search": 1,
- "modified": "2021-07-25 17:09:55.634113",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "POSpire",
  "name": "POS Offer",

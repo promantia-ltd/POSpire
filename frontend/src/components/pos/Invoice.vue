@@ -237,6 +237,32 @@
 					hide-default-footer
 					@item-expanded="preserveItemState"
 				>
+					<template v-slot:item.item_name="{ item }">
+						<div>{{ item.item_name }}</div>
+						<v-chip
+							v-if="item.is_bundle"
+							size="x-small"
+							color="primary"
+							variant="tonal"
+							class="mt-1 mr-1"
+							prepend-icon="mdi-package-variant"
+						>
+							{{ __("Pack") }}
+						</v-chip>
+						<div v-if="item.is_bundle" class="text-caption text-medium-emphasis">
+							{{ __("Contains") }}: {{ packContentsText(item) }}
+						</div>
+						<v-chip
+							v-if="item.posa_combo"
+							size="x-small"
+							color="success"
+							variant="tonal"
+							class="mt-1"
+							prepend-icon="mdi-package-variant-closed"
+						>
+							{{ __("Combo") }}: {{ item.posa_combo_title || item.posa_combo }}
+						</v-chip>
+					</template>
 					<template v-slot:item.qty="{ item }">
 						<div>
 							<v-text-field
@@ -1149,6 +1175,8 @@ import {
 
 import busListeners from "@/utils/busListeners";
 import { loadSalesPersons, readStoredSalesPersons } from "@/utils/salesPersons";
+import { computeCombos, hasComboState } from "@/utils/comboEngine";
+import { packContentsText, packShortages } from "@/utils/packStock";
 
 // The storage-persistence check runs once per page load, not on every profile refresh.
 let persistChecked = false;
@@ -1200,6 +1228,7 @@ export default {
 			total_tax: 0,
 			items: [],
 			posOffers: [],
+			comboNotes: [],
 			posa_offers: [],
 			posa_coupons: [],
 			allItems: [],
@@ -1333,6 +1362,7 @@ export default {
 	},
 
 	methods: {
+		packContentsText,
 		// total field
 		updateItemTotal(item, newTotal) {
 			if (!item || item.qty <= 0) return;
@@ -2506,6 +2536,18 @@ export default {
 					// Return item references (for sales returns)
 					sales_invoice_item: item.sales_invoice_item,
 					si_detail: item.si_detail,
+					// Print-only: what is inside a pack, so an offline receipt can list it
+					// (buildPrintContext reads this; the server ignores it).
+					posa_pack_contents:
+						item.is_bundle && item.bundle_items?.length
+							? JSON.stringify(
+									item.bundle_items.map((child) => ({
+										item_code: child.item_code,
+										item_name: child.item_name,
+										qty: child.qty,
+									})),
+								)
+							: undefined,
 					//
 				};
 				items_list.push(new_item);
@@ -2852,6 +2894,24 @@ export default {
 		validate() {
 			let value = true;
 			var vm = this;
+			// A pack has no stock of its own: what it takes comes off its children,
+			// together with any loose lines of the same item.
+			if (
+				this.invoiceType == "Invoice" &&
+				this.stock_settings.allow_negative_stock != 1 &&
+				!this.pos_profile.posa_auto_stock_reconcile
+			) {
+				packShortages(this.items).forEach((child) => {
+					toast.error(
+						__(`Not enough '{0}' for the packs in the cart: need {1}, have {2}`, [
+							child.item_name,
+							child.required,
+							child.available,
+						]),
+					);
+					value = false;
+				});
+			}
 			this.items.forEach((item) => {
 				if (this.pos_profile.posa_max_discount_allowed && !item.posa_offer_applied) {
 					if (item.discount_amount && this.flt(item.discount_amount) > 0) {
@@ -3164,6 +3224,10 @@ export default {
 						(element) => element.posa_row_id == item.posa_row_id,
 					);
 					item.actual_qty = updated_item.actual_qty;
+					if (updated_item.is_bundle) {
+						item.is_bundle = updated_item.is_bundle;
+						item.bundle_items = updated_item.bundle_items;
+					}
 					item.serial_no_data = updated_item.serial_no_data;
 					item.batch_no_data = updated_item.batch_no_data;
 					item.item_uoms = updated_item.item_uoms;
@@ -3268,6 +3332,10 @@ export default {
 					item.conversion_factor = data.conversion_factor;
 					item.stock_qty = data.stock_qty;
 					item.actual_qty = data.actual_qty;
+					if (data.is_bundle) {
+						item.is_bundle = data.is_bundle;
+						item.bundle_items = data.bundle_items;
+					}
 					item.stock_uom = data.stock_uom;
 					((item.has_serial_no = data.has_serial_no),
 						(item.has_batch_no = data.has_batch_no),
@@ -3748,7 +3816,82 @@ export default {
 			return applied;
 		},
 
+		/**
+		 * Combos (POS Offer, Apply On = Combo). Runs before the other offers, resets
+		 * and recomputes every time, and only touches the cart when the result
+		 * differs from what is already there: the deep `items` watcher calls
+		 * handelOffers() again after every change, so an unconditional write
+		 * would loop forever. See utils/comboEngine.js for the rules.
+		 */
+		applyCombos() {
+			if (this.invoice_doc?.is_return) return;
+			const combos = (this.posOffers || []).filter((offer) => offer.apply_on === "Combo");
+			const hasDetails = this.posa_offers.some((el) => el.offer === "Combo");
+			if (!combos.length && !hasDetails && !hasComboState(this.items)) return;
+
+			const result = computeCombos(this.items, combos, {
+				precision: this.currency_precision,
+				couponOk: (offer) => this.checkOfferCoupon(offer),
+			});
+
+			// A combo line takes no Item Price offer: drop any already on it.
+			const priceOfferRows = new Set(
+				this.posa_offers.filter((el) => el.offer === "Item Price").map((el) => el.row_id),
+			);
+			result.lines.forEach((line) => {
+				if (!line.posa_combo) return;
+				const kept = JSON.parse(line.posa_offers || "[]").filter(
+					(row_id) => !priceOfferRows.has(row_id),
+				);
+				line.posa_offers = JSON.stringify(kept);
+				this.calc_item_price(line);
+			});
+
+			const signature = (lines) =>
+				JSON.stringify(
+					lines.map((l) => [
+						l.posa_row_id,
+						l.qty,
+						l.stock_qty,
+						l.rate,
+						l.discount_amount,
+						l.discount_percentage,
+						l.posa_offers,
+						l.posa_offer_applied,
+						l.posa_combo || null,
+						l.posa_combo_split_from || null,
+						l.serial_no || null,
+					]),
+				);
+			if (signature(this.items) !== signature(result.lines)) {
+				this.items = result.lines;
+			}
+
+			const details = result.details.map((d) => ({
+				offer_name: d.offer_name,
+				row_id: d.row_id,
+				apply_on: d.apply_on,
+				offer: d.offer,
+				items: JSON.stringify(d.items),
+				give_item: null,
+				give_item_row_id: null,
+				offer_applied: d.offer_applied,
+				coupon_based: d.coupon ? 1 : 0,
+				coupon: d.coupon,
+				combo_sets: d.combo_sets,
+			}));
+			const current = this.posa_offers.filter((el) => el.offer === "Combo");
+			if (JSON.stringify(current) !== JSON.stringify(details)) {
+				this.posa_offers = [...this.posa_offers.filter((el) => el.offer !== "Combo"), ...details];
+			}
+			if (JSON.stringify(this.comboNotes) !== JSON.stringify(result.notes)) {
+				this.comboNotes = result.notes;
+				this.eventBus.emit("update_combo_notes", result.notes);
+			}
+		},
+
 		handelOffers() {
+			this.applyCombos();
 			const offers = [];
 			this.posOffers.forEach((offer) => {
 				if (offer.apply_on === "Item Code") {
@@ -3891,7 +4034,7 @@ export default {
 			if (offer.apply_on === "Item Code") {
 				if (this.checkOfferCoupon(offer)) {
 					this.items.forEach((item) => {
-						if (!item.posa_is_offer && item.item_code === offer.item) {
+						if (!item.posa_is_offer && !item.posa_combo && item.item_code === offer.item) {
 							const items = [];
 							if (
 								offer.offer === "Item Price" &&
@@ -3925,7 +4068,7 @@ export default {
 					let total_count = 0;
 					let total_amount = 0;
 					this.items.forEach((item) => {
-						if (!item.posa_is_offer && item.item_group === offer.item_group) {
+						if (!item.posa_is_offer && !item.posa_combo && item.item_group === offer.item_group) {
 							if (
 								offer.offer === "Item Price" &&
 								item.posa_offer_applied &&
@@ -3958,7 +4101,7 @@ export default {
 					let total_count = 0;
 					let total_amount = 0;
 					this.items.forEach((item) => {
-						if (!item.posa_is_offer && item.brand === offer.brand) {
+						if (!item.posa_is_offer && !item.posa_combo && item.brand === offer.brand) {
 							if (
 								offer.offer === "Item Price" &&
 								item.posa_offer_applied &&
@@ -4016,6 +4159,8 @@ export default {
 
 		updateInvoiceOffers(offers) {
 			this.posa_offers.forEach((invoiceOffer) => {
+				// Combo rows are owned by applyCombos(), never by the offers panel.
+				if (invoiceOffer.offer === "Combo") return;
 				const existOffer = offers.find((offer) => invoiceOffer.row_id == offer.row_id);
 				if (!existOffer) {
 					this.removeApplyOffer(invoiceOffer);
@@ -4659,6 +4804,9 @@ export default {
 		});
 		this.onBus("set_offers", (data) => {
 			this.posOffers = data;
+			// Combos are listed in the Offers panel (and a promo pack can be added from it)
+			// before any item is in the cart, so work out their status as soon as they load.
+			this.$nextTick(() => this.applyCombos());
 		});
 		this.onBus("update_invoice_offers", (data) => {
 			this.updateInvoiceOffers(data);

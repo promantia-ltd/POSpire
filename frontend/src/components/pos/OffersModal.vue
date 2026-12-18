@@ -16,7 +16,47 @@
 			<v-card-text class="pa-4">
 				<!-- Offers List -->
 				<div class="enhanced-list-section">
-					<div v-if="!pos_offers.length" class="enhanced-empty-state">
+					<div v-if="visibleComboNotes.length" class="mb-4">
+						<div class="text-subtitle-2 font-weight-bold mb-2">{{ __("Combos") }}</div>
+						<v-card
+							v-for="note in visibleComboNotes"
+							:key="note.offer"
+							variant="tonal"
+							:color="comboColor(note)"
+							class="mb-2"
+						>
+							<v-card-text class="d-flex align-center py-2">
+								<v-icon class="mr-2" size="20">mdi-package-variant-closed</v-icon>
+								<div>
+									<div class="font-weight-medium">{{ note.title }}</div>
+									<div class="text-caption">{{ comboMessage(note) }}</div>
+									<div v-if="note.pack_items && note.pack_items.length" class="text-caption">
+										{{ packItemsText(note) }}
+									</div>
+									<div v-if="addBlockedReason(note)" class="text-caption text-error">
+										{{ addBlockedReason(note) }}
+									</div>
+								</div>
+								<v-spacer></v-spacer>
+								<v-btn
+									v-if="note.pack_items && note.pack_items.length"
+									size="small"
+									color="primary"
+									variant="flat"
+									prepend-icon="mdi-cart-plus"
+									:disabled="!!addBlockedReason(note)"
+									@click="addCombo(note)"
+								>
+									{{ __("Add") }}
+								</v-btn>
+							</v-card-text>
+						</v-card>
+					</div>
+
+					<div
+						v-if="!pos_offers.length && !visibleComboNotes.length"
+						class="enhanced-empty-state"
+					>
 						<v-icon size="48" color="grey-lighten-1">mdi-sale</v-icon>
 						<div class="enhanced-empty-state-title">No Offers Available</div>
 						<div class="enhanced-empty-state-description">
@@ -25,7 +65,7 @@
 					</div>
 
 					<v-data-table
-						v-else
+						v-if="pos_offers.length"
 						:headers="items_headers"
 						:items="pos_offers"
 						:single-expand="singleExpand"
@@ -147,6 +187,7 @@ export default {
 		loading: false,
 		pos_profile: "",
 		pos_offers: [],
+		comboNotes: [],
 		allItems: [],
 		discount_percentage_offer_name: null,
 		itemsPerPage: 1000,
@@ -168,14 +209,87 @@ export default {
 				this.$emit("update:modelValue", value);
 			},
 		},
+		visibleComboNotes() {
+			// A promo pack is listed even before its items are in the cart, so it can be added.
+			return this.comboNotes.filter(
+				(note) => note.state !== "not_matched" || (note.pack_items && note.pack_items.length),
+			);
+		},
 		offersCount() {
-			return this.pos_offers.length;
+			return this.pos_offers.length + this.visibleComboNotes.length;
 		},
 		appliedOffersCount() {
-			return this.pos_offers.filter((el) => !!el.offer_applied).length;
+			return (
+				this.pos_offers.filter((el) => !!el.offer_applied).length +
+				this.comboNotes.filter((note) => note.state === "applied").length
+			);
 		},
 	},
 	methods: {
+		comboColor(note) {
+			if (note.state === "applied") return "success";
+			if (note.state === "near_miss") return "info";
+			return "warning";
+		},
+		comboMessage(note) {
+			switch (note.state) {
+				case "applied":
+					return __("Applied ×{0}. You save {1}", [
+						note.sets,
+						this.formatCurrency(note.discount),
+					]);
+				case "near_miss":
+					return __("Add 1 more {0} to get this combo", [
+						note.missing?.slot_label || __("item"),
+					]);
+				case "not_matched":
+					return __("Add all of these items to get this combo");
+				case "needs_coupon":
+					return __("Needs a coupon to apply");
+				case "skipped":
+					if (note.reason === "max_discount") {
+						return __("Not applied: the discount is above the maximum allowed for {0} ({1}%)", [
+							note.item_code,
+							note.max_discount,
+						]);
+					}
+					return __("Not applied: no saving on these items");
+				default:
+					return "";
+			}
+		},
+		catalogItem(itemCode) {
+			return (this.allItems || []).find((item) => item.item_code === itemCode);
+		},
+		packItemsText(note) {
+			return note.pack_items
+				.map((part) => `${this.catalogItem(part.item_code)?.item_name || part.item_code} ×${part.qty}`)
+				.join(" + ");
+		},
+		/** Why the Add button is off for a promo pack, or "" when it can be used. */
+		addBlockedReason(note) {
+			for (const part of note.pack_items || []) {
+				const item = this.catalogItem(part.item_code);
+				if (!item) {
+					return __("{0} is not in the item list of this till", [part.item_code]);
+				}
+				if (item.has_variants) {
+					return __("{0} has variants. Pick it from the item list", [item.item_name || part.item_code]);
+				}
+			}
+			return "";
+		},
+		/**
+		 * Add each item of a promo pack through the normal add-item path; the combo engine
+		 * then applies the combo. Stock is checked at Pay like for any other item.
+		 */
+		addCombo(note) {
+			if (this.addBlockedReason(note)) return;
+			for (const part of note.pack_items) {
+				const item = { ...this.catalogItem(part.item_code), qty: part.qty };
+				this.eventBus.emit("add_item", item);
+			}
+		},
 		closeModal() {
 			this.dialog = false;
 		},
@@ -319,6 +433,9 @@ export default {
 		},
 	},
 	watch: {
+		comboNotes() {
+			this.updateCounters();
+		},
 		pos_offers: {
 			deep: true,
 			handler(pos_offers) {
@@ -338,6 +455,9 @@ export default {
 			if (this.customer != customer) {
 				this.offers = [];
 			}
+		});
+		this.onBus("update_combo_notes", (notes) => {
+			this.comboNotes = notes;
 		});
 		this.onBus("update_pos_offers", (data) => {
 			this.updatePosOffers(data);

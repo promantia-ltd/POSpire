@@ -159,6 +159,16 @@
 										<div class="pospire-product-name" :title="item.item_name">
 											{{ item.item_name }}
 										</div>
+										<v-chip
+											v-if="item.is_bundle"
+											size="x-small"
+											color="primary"
+											variant="tonal"
+											prepend-icon="mdi-package-variant"
+											:title="packContentsText(item)"
+										>
+											{{ __("Pack") }}
+										</v-chip>
 
 										<!-- BODY TEXT: 14px Medium -->
 										<div class="pospire-product-price">
@@ -265,6 +275,17 @@
 										<div>
 											<div class="font-weight-medium">
 												{{ item.item_name }}
+												<v-chip
+													v-if="item.is_bundle"
+													size="x-small"
+													color="primary"
+													variant="tonal"
+													class="ml-1"
+													prepend-icon="mdi-package-variant"
+													:title="packContentsText(item)"
+												>
+													{{ __("Pack") }}
+												</v-chip>
 											</div>
 											<div class="text-caption text-grey-darken-1">
 												{{ item.item_code }}
@@ -384,6 +405,7 @@ import _ from "lodash";
 import onScan from "onscan.js";
 import ItemImage from "./ItemImage.vue";
 import busListeners from "@/utils/busListeners";
+import { packContentsText } from "@/utils/packStock";
 export default {
 	mixins: [format, busListeners],
 	components: { ItemImage },
@@ -513,6 +535,7 @@ export default {
 	},
 
 	methods: {
+		packContentsText,
 		show_offers() {
 			this.eventBus.emit("show_offers", "true");
 		},
