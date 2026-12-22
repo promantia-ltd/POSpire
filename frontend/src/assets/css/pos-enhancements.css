@@ -4997,7 +4997,7 @@ body:has(.pos-page) .page-body {
 	position: sticky;
 	top: 0;
 	z-index: 5;
-	background: var(--pospire-light-gray, #f5f5f5) !important;
+	background: color-mix(in srgb, var(--pos-primary) 12%, var(--pos-surface)) !important; /* solid teal tint: sticky, so it must be opaque */
 }
 
 .pos-page .invoice-cart-section::-webkit-scrollbar {

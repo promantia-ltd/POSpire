@@ -1653,15 +1653,16 @@ export default {
 	outline-offset: 2px;
 }
 
+/* Selected chip: solid teal, white label (#087f8c is 4.75:1 with white) */
 .pos-chip--active {
-	background: var(--pos-primary-tint);
-	border-color: var(--pos-primary);
-	color: var(--pos-text);
+	background: var(--pos-primary-pressed);
+	border-color: var(--pos-primary-pressed);
+	color: var(--pos-on-primary);
 	font-weight: 600;
 }
 
 .pos-chip--active .v-icon {
-	color: var(--pos-primary-text);
+	color: var(--pos-on-primary);
 }
 
 /* Product grid and card */
@@ -1687,16 +1688,30 @@ export default {
 	background: var(--pos-surface);
 	border: 1px solid var(--pos-border);
 	border-radius: var(--pos-radius-md);
-	box-shadow: var(--pos-shadow-sm);
+	box-shadow: var(--pos-shadow-md);
 	cursor: pointer;
 	overflow: hidden;
-	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+	transition:
+		border-color 0.15s ease-out,
+		box-shadow 0.15s ease-out,
+		transform 0.15s ease-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
 	.pos-product-card:hover {
 		border-color: var(--pos-primary);
-		box-shadow: var(--pos-shadow-md);
+		box-shadow: 0 10px 20px rgba(16, 24, 40, 0.12);
+		transform: translateY(-2px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pos-product-card {
+		transition: none;
+	}
+
+	.pos-product-card:hover {
+		transform: none;
 	}
 }
 
@@ -1725,14 +1740,17 @@ export default {
 /* Stock tone drives the dot (and the pill outline) in both the pill and the stock line. */
 .pos-tone--ok {
 	--pos-tone: var(--pos-success);
+	--pos-tone-fill: #15803d;
 }
 
 .pos-tone--low {
 	--pos-tone: var(--pos-warning);
+	--pos-tone-fill: #b45309;
 }
 
 .pos-tone--out {
 	--pos-tone: var(--pos-danger);
+	--pos-tone-fill: #b91c1c;
 }
 
 .pos-dot {
@@ -1753,12 +1771,15 @@ export default {
 	height: 24px;
 	padding: 0 10px;
 	border-radius: 12px;
-	border: 1px solid var(--pos-tone, var(--pos-border));
-	background: var(--pos-surface);
-	color: var(--pos-text);
+	background: var(--pos-tone-fill, var(--pos-text-secondary));
+	color: #ffffff;
 	font-size: var(--pos-font-meta);
-	font-weight: 600;
+	font-weight: 700;
 	box-shadow: var(--pos-shadow-sm);
+}
+
+.pos-stock-pill .pos-dot {
+	background: #ffffff;
 }
 
 .pos-incart-badge {

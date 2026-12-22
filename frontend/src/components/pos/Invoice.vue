@@ -36,6 +36,42 @@
 			</v-card>
 		</v-dialog>
 
+		<v-dialog v-model="clear_cart_dialog" max-width="480px" persistent>
+			<v-card class="pospire-modal">
+				<v-card-title class="pospire-modal-header">
+					<div class="pospire-modal-icon icon-warning">
+						<v-icon size="24">mdi-alert-circle-outline</v-icon>
+					</div>
+					<div>
+						<div class="pospire-modal-title">{{ __("Clear cart?") }}</div>
+					</div>
+				</v-card-title>
+				<v-card-text class="pospire-modal-body">
+					{{
+						__(
+							"This removes all items from the cart. The customer and the rest of the bill stay as they are.",
+						)
+					}}
+				</v-card-text>
+				<v-card-actions class="pospire-modal-actions">
+					<v-spacer></v-spacer>
+					<v-btn class="pospire-modal-btn-secondary" @click="clear_cart_dialog = false">
+						<v-icon start size="18">mdi-arrow-left</v-icon>
+						{{ __("Go Back") }}
+					</v-btn>
+					<v-btn
+						class="btn-danger"
+						:loading="clearingCart"
+						:disabled="clearingCart"
+						@click="clear_cart"
+					>
+						<v-icon start size="18">mdi-trash-can-outline</v-icon>
+						{{ __("Clear Cart") }}
+					</v-btn>
+				</v-card-actions>
+			</v-card>
+		</v-dialog>
+
 		<ApprovalDialog
 			v-if="approval_dialog.show"
 			v-model="approval_dialog.show"
@@ -973,6 +1009,22 @@
 					</template>
 				</v-data-table>
 			</div>
+			<div v-if="cartItemCount > 0" class="pos-cart-strip">
+				<!-- Removes item lines only; customer and bill stay (Cancel Sale drops the whole bill) -->
+				<v-btn
+					variant="text"
+					size="small"
+					class="pos-clear-cart-btn"
+					prepend-icon="mdi-trash-can-outline"
+					:disabled="delete_blocked"
+					@click="on_clear_cart_click"
+				>{{ __("Clear Cart") }}</v-btn>
+				<div class="pos-cart-strip__totals">
+					<span>{{ cartItemCount }} {{ cartItemCount === 1 ? __("Item") : __("Items") }}</span>
+					<span class="pos-cart-strip__sep" aria-hidden="true"></span>
+					<span>{{ __("Total Qty") }}: {{ formatFloat(total_qty) }}</span>
+				</div>
+			</div>
 		</v-card>
 			<v-card
 				class="cards mb-0 py-0 pos-invoice-footer pos-footer-section"
@@ -1219,6 +1271,8 @@ export default {
 			cartWidth: 0,
 			singleExpand: true,
 			cancel_dialog: false,
+			clear_cart_dialog: false,
+			clearingCart: false,
 			float_precision: 2,
 			currency_precision: 2,
 			new_line: false,
@@ -1744,6 +1798,34 @@ export default {
 				return;
 			}
 			this.update_discount_umount();
+		},
+
+		async on_clear_cart_click() {
+			// One "Delete Item" approval covers every line, same action as the row delete button.
+			const approved = await this.approvalGuard("Delete Item", {
+				originalValue: this.total_qty,
+				requestedValue: 0,
+				valueFieldLabel: __("Qty"),
+			});
+			if (approved) this.clear_cart_dialog = true;
+		},
+
+		// Empty the item lines only. Each row goes through remove_item so it is
+		// still recorded in deleted_items (custom_deleted_pos_items audit).
+		async clear_cart() {
+			if (this.clearingCart) return;
+			this.clearingCart = true;
+			try {
+				for (const item of [...this.items]) {
+					await this.evict_row_approvals(item.posa_row_id);
+					this.remove_item(item);
+				}
+				this.posa_offers = [];
+				this.expanded = [];
+				this.clear_cart_dialog = false;
+			} finally {
+				this.clearingCart = false;
+			}
 		},
 
 		async on_cancel_sale_click() {
@@ -4868,8 +4950,8 @@ export default {
 
 /* Cart table */
 :deep(.v-data-table thead th) {
-	background: var(--pos-bg) !important;
-	color: var(--pos-text-secondary) !important;
+	background: color-mix(in srgb, var(--pos-primary) 12%, var(--pos-surface)) !important;
+	color: var(--pos-text) !important;
 	font-size: var(--pos-font-meta) !important;
 	font-weight: 600 !important;
 	letter-spacing: 0.04em;
@@ -5119,6 +5201,38 @@ export default {
 	text-align: center;
 }
 
+/* Strip under the cart: Clear Cart left, item count and total qty right */
+.pos-cart-strip {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--pos-space-3);
+	padding: 6px var(--pos-space-3);
+	border-top: 1px solid var(--pos-divider);
+	font-size: var(--pos-font-body);
+	font-weight: 600;
+	color: var(--pos-text);
+}
+
+.pos-cart-strip__totals {
+	display: flex;
+	align-items: center;
+	gap: var(--pos-space-3);
+}
+
+.pos-cart-strip__sep {
+	width: 1px;
+	height: 14px;
+	background: var(--pos-divider);
+}
+
+.pos-clear-cart-btn.v-btn {
+	color: var(--pos-danger);
+	text-transform: none;
+	letter-spacing: 0;
+	font-weight: 600;
+}
+
 /* Footer: totals on the left, actions on the right */
 .pos-invoice-footer.pos-footer-section {
 	background: var(--pos-surface) !important;
@@ -5170,7 +5284,7 @@ export default {
 .pos-foot-field--total :deep(.v-field__prefix) {
 	color: var(--pos-primary-text);
 	font-weight: 700;
-	font-size: 18px;
+	font-size: 22px;
 	opacity: 1;
 }
 
