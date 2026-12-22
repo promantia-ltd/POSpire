@@ -239,7 +239,7 @@
 					<template v-slot:item.item_name="{ item }">
 						<div class="pos-cart-item">
 							<div class="pos-cart-thumb">
-								<ItemImage :src="item.image" compact />
+								<ItemImage :src="item.image" :name="item.item_name" compact />
 							</div>
 							<div class="pos-cart-name">
 								<div class="pos-cart-name__title">
@@ -256,16 +256,16 @@
 					</template>
 					<template v-slot:item.qty="{ item }">
 						<div class="pos-qty-stepper">
+							<div class="pos-qty-group">
 							<v-btn
-								variant="outlined"
-								size="x-small"
+								variant="text"
 								icon
 								class="pos-step-btn"
 								:aria-label="__('Decrease quantity')"
 								:disabled="!!item.posa_is_offer || !!item.posa_is_replace"
 								@click.stop="subtract_one(item)"
 							>
-								<v-icon size="16">mdi-minus</v-icon>
+								<v-icon size="20">mdi-minus</v-icon>
 							</v-btn>
 							<v-text-field
 								class="pos-qty-field"
@@ -293,16 +293,16 @@
 							>
 							</v-text-field>
 							<v-btn
-								variant="outlined"
-								size="x-small"
+								variant="text"
 								icon
 								class="pos-step-btn"
 								:aria-label="__('Increase quantity')"
 								:disabled="!!item.posa_is_offer || !!item.posa_is_replace"
 								@click.stop="add_one(item)"
 							>
-								<v-icon size="16">mdi-plus</v-icon>
+								<v-icon size="20">mdi-plus</v-icon>
 							</v-btn>
+							</div>
 							<!-- Return qty limit indicator -->
 							<div
 								v-if="invoice_doc.is_return && item.max_returnable_qty"
@@ -452,45 +452,31 @@
 
 								<!-- Quantity Stepper -->
 								<v-col cols="auto" class="d-flex align-center">
-									<v-btn
-										variant="tonal"
-										size="small"
-										icon
-										color="secondary"
-										class="click-squish"
-										:disabled="!!item.posa_is_offer || !!item.posa_is_replace"
-										@click.stop="subtract_one(item)"
-									>
-										<v-icon>mdi-minus</v-icon>
-									</v-btn>
-
-									<span
-										class="mx-2 px-3 py-1 rounded text-body-2 qty-display"
-										:class="{ 'animate-numberPop': item.qty_changed }"
-										style="
-											border: 1px solid #ddd;
-											min-width: 32px;
-											text-align: center;
-										"
-									>
-										{{
-											invoice_doc.is_return
-												? "-" + Math.abs(item.qty)
-												: item.qty
-										}}
-									</span>
-
-									<v-btn
-										variant="tonal"
-										size="small"
-										icon
-										color="primary"
-										class="click-squish hover-glow"
-										:disabled="!!item.posa_is_offer || !!item.posa_is_replace"
-										@click.stop="add_one(item)"
-									>
-										<v-icon>mdi-plus</v-icon>
-									</v-btn>
+									<div class="pos-qty-group">
+										<v-btn
+											variant="text"
+											icon
+											class="pos-step-btn"
+											:aria-label="__('Decrease quantity')"
+											:disabled="!!item.posa_is_offer || !!item.posa_is_replace"
+											@click.stop="subtract_one(item)"
+										>
+											<v-icon size="20">mdi-minus</v-icon>
+										</v-btn>
+										<span class="pos-qty-value qty-display" :class="{ 'animate-numberPop': item.qty_changed }">
+											{{ invoice_doc.is_return ? "-" + Math.abs(item.qty) : item.qty }}
+										</span>
+										<v-btn
+											variant="text"
+											icon
+											class="pos-step-btn"
+											:aria-label="__('Increase quantity')"
+											:disabled="!!item.posa_is_offer || !!item.posa_is_replace"
+											@click.stop="add_one(item)"
+										>
+											<v-icon size="20">mdi-plus</v-icon>
+										</v-btn>
+									</div>
 								</v-col>
 							</v-row>
 
@@ -4919,7 +4905,7 @@ export default {
 	height: 40px;
 	border-radius: var(--pos-radius-sm);
 	overflow: hidden;
-	border: 1px solid var(--pos-border);
+	border: 1px solid var(--pos-divider);
 	background: var(--pos-bg);
 }
 
@@ -5003,11 +4989,62 @@ export default {
 	flex: 0 0 100%;
 }
 
-.pos-step-btn {
-	width: 28px !important;
-	height: 28px !important;
-	border-color: var(--pos-border) !important;
-	color: var(--pos-primary-text) !important;
+/* Qty stepper: one joined control [ - | qty | + ], same height as the fields */
+.pos-qty-group {
+	display: inline-flex;
+	align-items: stretch;
+	height: 38px;
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-md);
+	background: var(--pos-surface);
+	overflow: hidden;
+}
+
+.pos-step-btn.v-btn {
+	width: 36px !important;
+	height: 100% !important;
+	border-radius: 0;
+	color: var(--pos-text) !important;
+}
+
+.pos-qty-group .pos-qty-field,
+.pos-qty-value {
+	border-inline: 1px solid var(--pos-divider);
+}
+
+.pos-qty-group .pos-qty-field :deep(.v-field__outline) {
+	display: none;
+}
+
+.pos-qty-group .pos-qty-field :deep(.v-field) {
+	height: 100%;
+	border-radius: 0;
+}
+
+.pos-qty-group .pos-qty-field :deep(input) {
+	text-align: center;
+	font-weight: 600;
+}
+
+.pos-qty-value {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 48px;
+	padding-inline: 8px;
+	font-weight: 600;
+	color: var(--pos-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.pos-step-btn.v-btn:hover {
+		background: var(--pos-primary-tint);
+		color: var(--pos-primary-text) !important;
+	}
+}
+
+.pos-qty-group:focus-within {
+	border-color: var(--pos-primary);
 }
 
 .pos-step-btn:focus-visible,

@@ -74,7 +74,8 @@ export default {
 			return get_currency_symbol(currency);
 		},
 		isNumber(value) {
-			const pattern = /^-?(\d+|\d{1,3}(\.\d{3})*)(,\d+)?$/;
+			// Any number format (1,234.50 / 1.234,50 / 1,23,456.00 / 3.00): digit groups split by one separator.
+			const pattern = /^-?\d+([.,' ]\d+)*$/;
 			return pattern.test(value) || "invalid number";
 		},
 	},

@@ -155,7 +155,7 @@
 									@keydown.space.prevent="add_item(item, idx)"
 								>
 									<div class="pos-product-image">
-										<ItemImage :src="item.image" :aspect-ratio="4 / 3" cover />
+										<ItemImage :src="item.image" :name="item.item_name" :aspect-ratio="4 / 3" cover />
 
 										<!--
 											Stock pill. Rendered only when the stock numbers came from a
@@ -272,7 +272,7 @@
 								<template v-slot:item.item_name="{ item }">
 									<div class="d-flex align-center">
 										<v-avatar size="32" class="mr-2">
-											<ItemImage :src="item.image" compact />
+											<ItemImage :src="item.image" :name="item.item_name" compact />
 										</v-avatar>
 										<div>
 											<div class="font-weight-medium">
