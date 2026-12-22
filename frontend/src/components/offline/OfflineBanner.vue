@@ -11,7 +11,7 @@
       2. chained_shifts (>= 2 unsynced openings) → red attention (F5)
       3. offline → amber
       4. degraded connectivity → amber "unstable"
-      5. online + queuedCount > 0 → blue "syncing"
+      5. online + a sale queued 30+ min → blue "syncing" (routine syncing is the navbar chip)
       6. otherwise → hidden
   -->
   <div v-if="bannerState !== 'hidden'" ref="rootEl" class="offline-banner"
@@ -109,7 +109,11 @@ export default defineComponent({
       if (unsyncedOpeningCount.value >= 2) return "chained_shifts";
       if (connectionQuality.value === "offline") return "offline";
       if (connectionQuality.value === "degraded") return "degraded";
-      if (queuedCount.value > 0) return "syncing";
+      // Routine syncing shows as the navbar chip only. The banner comes back
+      // when a sale has waited 30+ minutes, since that needs the cashier's eye.
+      if (queuedCount.value > 0 && oldestPendingMinutes.value !== null && oldestPendingMinutes.value >= 30) {
+        return "syncing";
+      }
       return "hidden";
     });
 

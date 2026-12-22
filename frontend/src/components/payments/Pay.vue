@@ -85,8 +85,9 @@
 								<v-col md="3" cols="12">
 									<v-btn
 										block
-										color="primary"
-										class="text-white"
+										variant="outlined"
+										class="pos-secondary-btn"
+										prepend-icon="mdi-magnify"
 										@click="get_outstanding_invoices"
 										>{{ __("Search") }}</v-btn
 									>
@@ -110,19 +111,20 @@
 									{{ formatCurrency(item.grand_total) }}
 								</template>
 								<template v-slot:item.outstanding_amount="{ item }">
-									<span class="text-primary"
+									<span class="pos-amount-strong"
 										>{{ currencySymbol(item.currency) }}
 										{{ formatCurrency(item.outstanding_amount) }}</span
 									>
 								</template>
 								<template v-slot:item.actions="{ item }">
 									<div class="d-flex ga-2 justify-end">
-										<v-icon
-											color="medium-emphasis"
-											icon="mdi-eye-arrow-right"
+										<v-btn
+											icon="mdi-eye-outline"
+											variant="text"
 											size="small"
+											:aria-label="__('View invoice')"
 											@click="view(item.name)"
-										></v-icon>
+										></v-btn>
 									</div>
 								</template>
 								<template v-slot:bottom>
@@ -207,7 +209,7 @@
 								{{ formatCurrency(item.paid_amount) }}
 							</template>
 							<template v-slot:item.unallocated_amount="{ item }">
-								<span class="text-primary">
+								<span class="pos-amount-strong">
 									{{ currencySymbol(item.currency) }}
 									{{ formatCurrency(item.unallocated_amount) }}
 								</span>
@@ -296,8 +298,9 @@
 							<v-col md="3" cols="12">
 								<v-btn
 									block
-									color="primary"
-									class="text-white"
+									variant="outlined"
+									class="pos-secondary-btn"
+									prepend-icon="mdi-magnify"
 									@click="get_draft_mpesa_payments_register"
 									>{{ __("Search") }}</v-btn
 								>
@@ -316,7 +319,7 @@
 							hide-default-footer
 						>
 							<template v-slot:item.amount="{ item }">
-								<span class="text-primary">
+								<span class="pos-amount-strong">
 									{{ currencySymbol(item.currency) }}
 									{{ formatCurrency(item.amount) }}
 								</span>
@@ -381,13 +384,13 @@
 							</v-col>
 							<v-col md="5">
 								<v-text-field
-									class="p-0 m-0"
+									class="pos-num-input"
+									variant="outlined"
 									density="compact"
 									color="primary"
 									bg-color="surface"
 									hide-details
 									:model-value="formatCurrency(total_selected_invoices)"
-									total_selected_invoices
 									readonly
 									flat
 									:prefix="currencySymbol(pos_profile.currency)"
@@ -401,13 +404,13 @@
 							>
 							<v-col md="5">
 								<v-text-field
-									class="p-0 m-0"
+									class="pos-num-input"
+									variant="outlined"
 									density="compact"
 									color="primary"
 									bg-color="surface"
 									hide-details
 									:model-value="formatCurrency(total_selected_payments)"
-									total_selected_payments
 									readonly
 									flat
 									:prefix="currencySymbol(pos_profile.currency)"
@@ -421,13 +424,13 @@
 							>
 							<v-col md="5">
 								<v-text-field
-									class="p-0 m-0"
+									class="pos-num-input"
+									variant="outlined"
 									density="compact"
 									color="primary"
 									bg-color="surface"
 									hide-details
 									:model-value="formatCurrency(total_selected_mpesa_payments)"
-									total_selected_mpesa_payments
 									readonly
 									flat
 									:prefix="currencySymbol(pos_profile.currency)"
@@ -459,7 +462,8 @@
 								</v-col>
 								<v-col md="5">
 									<v-text-field
-										class="p-0 m-0"
+										class="pos-num-input"
+										variant="outlined"
 										density="compact"
 										color="primary"
 										bg-color="surface"
@@ -478,24 +482,27 @@
 						<div class="difference-section">
 							<v-row>
 								<v-col md="7">
-									<div class="difference-label">
-										<v-icon class="mr-2" size="20" color="primary"
-											>mdi-delta</v-icon
-										>
-										<span class="text-h6 font-weight-medium text-primary">{{
-											__("Difference:")
-										}}</span>
-									</div>
+									<div class="difference-label">{{ __("Difference:") }}</div>
+									<span
+										v-if="total_selected_invoices"
+										class="pos-diff-pill"
+										:class="Number(total_of_diff) === 0 ? 'pos-diff-pill--ok' : 'pos-diff-pill--warn'"
+									>
+										<v-icon size="14" aria-hidden="true">{{
+											Number(total_of_diff) === 0 ? "mdi-check" : "mdi-alert-circle-outline"
+										}}</v-icon>
+										{{ Number(total_of_diff) === 0 ? __("Fully allocated") : __("Not balanced") }}
+									</span>
 								</v-col>
 								<v-col md="5">
 									<v-text-field
-										class="p-0 m-0"
+										class="pos-num-input pos-diff-input"
+										variant="outlined"
 										density="compact"
 										color="primary"
 										bg-color="surface"
 										hide-details
 										:model-value="formatCurrency(total_of_diff)"
-										total_of_diff
 										flat
 										readonly
 										:prefix="currencySymbol(pos_profile.currency)"
@@ -504,8 +511,16 @@
 							</v-row>
 						</div>
 					</div>
-					<div class="pb-6 pr-6" style="position: absolute; bottom: 0; width: 100%">
-						<v-btn block color="primary" class="text-white" :loading="submittingPayment" :disabled="submittingPayment" @click="submit">
+					<!-- Normal footer at the bottom of the card; the old absolute overlay could cover the Difference box. -->
+					<div class="pos-totals-footer">
+						<v-btn
+							block
+							variant="flat"
+							class="pos-submit-btn"
+							:loading="submittingPayment"
+							:disabled="submittingPayment"
+							@click="submit"
+						>
 							{{ __("Submit") }}
 						</v-btn>
 					</div>
@@ -990,63 +1005,79 @@ export default {
 </script>
 
 <style scoped>
-/* Modern Payments Card Styles */
-.modern-payments-card {
-	border-radius: 16px;
-	background: var(--card-bg) !important;
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
-	padding: 1.5rem;
+/*
+ * Customer Payments page, POSpire UI redesign (Redmine #35402).
+ * Same tokens as the POS screen: flat white cards with the dark outline,
+ * one outlined input style, right-aligned amounts, teal Submit.
+ */
+.modern-payments-card,
+.modern-totals-card {
+	border-radius: var(--pos-radius-lg);
+	background: var(--pos-surface) !important;
+	border: 1px solid var(--pos-border);
+	box-shadow: var(--pos-shadow-sm) !important;
+	padding: var(--pos-space-5);
+}
+
+.modern-totals-card {
+	display: flex;
+	flex-direction: column;
+	overflow-y: auto;
 }
 
 .modern-payments-content {
-	padding: 0.75rem 0;
+	padding: 0;
 }
 
 .customer-section-wrapper {
-	/* Extra top padding so the outlined field's floating label has room */
-	padding-top: 0.5rem;
+	/* Room for the outlined field's floating label */
+	padding-top: var(--pos-space-2);
 }
 
-/* Modern Section Header Styles */
+/* Section headers: plain title row, no tinted card */
 .section-header {
-	margin-bottom: 1.5rem;
+	margin-bottom: var(--pos-space-3);
 }
 
-.modern-section-card {
-	background: var(--section-bg) !important;
-	border-radius: 12px;
-	border: 1px solid var(--border-light);
+.modern-section-card,
+.modern-subsection-card {
+	background: transparent !important;
+	border: 0;
+	border-radius: 0;
 }
 
-.section-title {
+.section-title,
+.subsection-title {
 	display: flex;
 	align-items: center;
-	gap: 1rem;
-	padding: 1rem 1.5rem !important;
-	font-size: 1rem !important;
+	gap: var(--pos-space-3);
+	padding: 0 !important;
+	white-space: normal;
 }
 
-.section-icon {
-	color: var(--icon-section, rgb(var(--v-theme-primary))) !important;
-	background: var(--icon-section-bg, rgba(0, 188, 212, 0.1));
-	border-radius: 8px;
+.section-icon,
+.subsection-icon {
+	color: var(--pos-primary-text) !important;
+	background: var(--pos-primary-tint);
+	border-radius: var(--pos-radius-md);
 	padding: 6px;
 }
 
 .section-text {
 	flex: 1;
+	min-width: 0;
 }
 
 .section-main-title {
-	font-size: 1.1rem;
-	font-weight: 600;
-	color: var(--text-main);
-	line-height: 1.2;
+	font-size: var(--pos-font-section);
+	font-weight: 700;
+	color: var(--pos-text);
+	line-height: 1.3;
 }
 
 .section-subtitle {
-	font-size: 0.875rem;
-	color: var(--text-sub);
+	font-size: 13px;
+	color: var(--pos-text-secondary);
 	margin-top: 2px;
 }
 
@@ -1054,123 +1085,177 @@ export default {
 	margin-left: auto;
 }
 
-/* Modern Totals Card Styles */
-.modern-totals-card {
-	border-radius: 16px;
-	background: var(--card-bg) !important;
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
-	padding: 1.5rem;
-	overflow-y: auto;
+.section-badge :deep(.v-chip) {
+	background: var(--pos-primary-tint) !important;
+	color: var(--pos-primary-text) !important;
+	font-weight: 700;
+	border-radius: 999px;
 }
 
-.totals-header {
-	border-bottom: 1px solid var(--border-light);
-	padding-bottom: 1rem;
-	margin-bottom: 1.5rem;
-}
-
-.totals-content {
-	padding-top: 0.5rem;
-}
-
-/* Subsection Styles */
 .subsection-header {
-	margin: 1.5rem 0 1rem 0;
-}
-
-.modern-subsection-card {
-	background: var(--subsection-bg) !important;
-	border-radius: 10px;
-	border: 1px solid var(--border-subsection);
-}
-
-.subsection-title {
-	display: flex;
-	align-items: center;
-	gap: 0.75rem;
-	padding: 0.75rem 1rem !important;
-	font-size: 0.95rem !important;
-}
-
-.subsection-icon {
-	color: var(--icon-subsection) !important;
-	background: var(--icon-subsection-bg);
-	border-radius: 6px;
-	padding: 4px;
+	margin: var(--pos-space-5) 0 var(--pos-space-3);
 }
 
 .subsection-text {
-	font-weight: 500;
-	color: var(--text-subsection);
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--pos-text);
 }
 
-/* Difference Section */
+.totals-header {
+	border-bottom: 1px solid var(--pos-divider);
+	padding-bottom: var(--pos-space-3);
+	margin-bottom: var(--pos-space-4) !important;
+}
+
+.totals-content {
+	flex: 1 0 auto;
+	color: var(--pos-text);
+	font-size: 14px;
+}
+
+/* One input style: outlined, 40px, amounts right-aligned and bold */
+.pos-num-input :deep(.v-field) {
+	border-radius: var(--pos-radius-md);
+	--v-field-padding-start: 12px;
+}
+
+.pos-num-input :deep(.v-field__outline) {
+	color: var(--pos-border);
+	--v-field-border-opacity: 1;
+}
+
+.pos-num-input :deep(input) {
+	text-align: right;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--pos-text);
+}
+
+/* Difference: the strongest figure on the page */
 .difference-section {
-	background: var(--difference-bg);
-	border-radius: 12px;
-	padding: 1rem;
-	border: 1px solid var(--border-difference);
+	background: var(--pos-bg);
+	border-radius: var(--pos-radius-lg);
+	padding: var(--pos-space-4);
+	border: 0;
 }
 
 .difference-label {
-	display: flex;
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--pos-text-secondary);
+}
+
+.pos-diff-input :deep(input) {
+	font-size: var(--pos-font-total);
+	font-weight: 700;
+	min-height: 52px;
+}
+
+.pos-diff-pill {
+	display: inline-flex;
 	align-items: center;
+	gap: 4px;
+	margin-top: var(--pos-space-2);
+	padding: 2px 10px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 700;
 }
 
-/* Enhanced Data Tables */
+.pos-diff-pill--ok {
+	background: var(--pos-success-tint);
+	color: #15803d;
+}
+
+.pos-diff-pill--warn {
+	background: var(--pos-warning-tint);
+	color: #b45309;
+}
+
+.v-theme--dark .pos-diff-pill--ok {
+	color: var(--pos-success);
+}
+
+.v-theme--dark .pos-diff-pill--warn {
+	color: var(--pos-warning);
+}
+
+/* Footer: Submit sits under the totals, never over them */
+.pos-totals-footer {
+	margin-top: auto;
+	padding-top: var(--pos-space-4);
+}
+
+.pos-submit-btn.v-btn {
+	height: 52px;
+	border-radius: var(--pos-radius-md);
+	background: var(--pos-primary-fill);
+	color: var(--pos-on-primary);
+	font-size: 18px;
+	font-weight: 700;
+	letter-spacing: 0;
+	text-transform: none;
+	box-shadow: var(--pos-shadow-sm);
+}
+
+.pos-submit-btn.v-btn.v-btn--disabled {
+	background: var(--pos-divider);
+	color: var(--pos-text-secondary);
+}
+
+/* Search: secondary button, white with the dark outline and teal text */
+.pos-secondary-btn.v-btn {
+	height: 40px;
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-md);
+	background: var(--pos-surface);
+	color: var(--pos-primary-text);
+	font-weight: 700;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.pos-submit-btn.v-btn:focus-visible,
+.pos-secondary-btn.v-btn:focus-visible {
+	outline: 2px solid var(--pos-primary);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.pos-submit-btn.v-btn:hover {
+		background: var(--pos-primary-hover);
+	}
+
+	.pos-secondary-btn.v-btn:hover {
+		border-color: var(--pos-primary);
+	}
+}
+
+/* Tables: dark outline, small uppercase headers, light row lines */
 .v-data-table {
-	border-radius: 12px !important;
+	border-radius: var(--pos-radius-lg) !important;
 	overflow: hidden;
-	border: 1px solid var(--border-light) !important;
+	border: 1px solid var(--pos-border) !important;
+	box-shadow: none !important;
 }
 
-.v-data-table .v-data-table__wrapper {
-	border-radius: 12px;
+.v-data-table :deep(thead th) {
+	font-size: 11px !important;
+	font-weight: 700 !important;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--pos-text) !important;
+	background: var(--pos-bg) !important;
 }
 
-/* Input field styling */
-input[total_of_diff] {
-	text-align: right;
+.v-data-table :deep(tbody td) {
+	border-bottom: 1px solid var(--pos-divider) !important;
 }
 
-input[payments_methods] {
-	text-align: right;
-}
-
-input[total_selected_payments] {
-	text-align: right;
-}
-
-input[total_selected_invoices] {
-	text-align: right;
-}
-
-input[total_selected_mpesa_payments] {
-	text-align: right;
-}
-
-.small-switch .v-label {
-	margin-left: -6px;
-	margin-top: 4px;
-	display: block;
-}
-
-/* Modern Button Styling */
-.v-btn {
-	border-radius: var(--btn-radius) !important;
-	text-transform: none !important;
-	font-weight: 500 !important;
-	box-shadow: var(--btn-shadow) !important;
-}
-
-.v-btn:hover {
-	transform: translateY(-1px);
-	transition: all 0.2s ease;
-}
-
-/* Enhanced Chips */
-.v-chip {
-	border-radius: var(--chip-radius) !important;
-	font-weight: 500 !important;
+.pos-amount-strong {
+	font-weight: 700;
+	color: var(--pos-text);
+	font-variant-numeric: tabular-nums;
 }
 </style>

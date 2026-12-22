@@ -21,6 +21,7 @@
                 <rect x="0" y="0" :width="barWidth(row, col)" height="10" rx="5" class="widget-table__bar-value" />
               </svg>
             </template>
+            <span v-else-if="col.tag" class="widget-table__tag" :class="tagClass(row[col.key])">{{ row[col.key] }}</span>
             <template v-else>{{ cell(row, col) }}</template>
           </span>
         </div>
@@ -90,7 +91,15 @@ export default {
 			return col.align === "right" ? "widget-table__num" : "";
 		}
 
-		return { expanded, visibleRows, gridStyle, cell, barWidth, alignClass };
+		function tagClass(status) {
+			const key = String(status || "").toLowerCase();
+			if (["paid", "consolidated"].includes(key)) return "widget-table__tag--ok";
+			if (["return", "credit note issued", "partly paid"].includes(key)) return "widget-table__tag--warn";
+			if (["cancelled", "overdue", "unpaid"].includes(key)) return "widget-table__tag--bad";
+			return "widget-table__tag--neutral";
+		}
+
+		return { expanded, visibleRows, gridStyle, cell, barWidth, alignClass, tagClass };
 	},
 };
 </script>
@@ -151,7 +160,32 @@ export default {
 	fill: var(--pospire-table-bar-track);
 }
 .widget-table__bar-value {
-	fill: rgb(var(--v-theme-success));
+	fill: var(--pos-primary, #00afc1);
+}
+.widget-table__tag {
+	justify-self: start;
+	padding: 2px 10px;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+.widget-table__tag--ok {
+	color: #15803d;
+	background: #dcfce7;
+}
+.widget-table__tag--warn {
+	color: #b45309;
+	background: #fef3c7;
+}
+.widget-table__tag--bad {
+	color: #b91c1c;
+	background: #fee2e2;
+}
+.widget-table__tag--neutral {
+	color: #475569;
+	background: #e2e8f0;
 }
 .widget-table__toggle {
 	align-self: flex-end;

@@ -13,7 +13,7 @@
         class="number-card__icon"
         :style="{ '--card-accent': iconColor, '--card-accent-bg': iconBg }"
       >
-        <v-icon :icon="icon" size="24" />
+        <v-icon :icon="icon" size="18" />
       </div>
     </v-card-text>
   </v-card>
@@ -78,41 +78,42 @@ export default {
 
 <style scoped>
 .number-card {
-	height: 116px;
+	min-height: 96px;
+	height: 100%;
 	background: var(--pospire-surface);
 	border: 1px solid var(--pospire-border);
-	border-radius: 14px;
+	border-radius: 12px;
 	box-shadow: var(--pospire-card-shadow);
 	transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .number-card__content {
 	height: 100%;
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: space-between;
-	gap: 14px;
-	padding: 18px 20px;
+	gap: 8px;
+	padding: 12px 14px;
 }
 .number-card__copy {
 	min-width: 0;
 }
 .number-card__title {
 	color: var(--pospire-text-muted);
-	font-size: 0.8125rem;
+	font-size: 0.75rem;
 	font-weight: 500;
 	line-height: 1.3;
-	margin-bottom: 8px;
+	margin-bottom: 4px;
 }
 .number-card__value {
 	color: var(--pospire-text-primary);
-	font-size: 2rem;
+	font-size: 1.5rem;
 	font-weight: 700;
-	line-height: 1.15;
+	line-height: 1.2;
 	overflow-wrap: anywhere;
 }
 .number-card__comparison {
-	margin-top: 6px;
-	font-size: 0.75rem;
+	margin-top: 4px;
+	font-size: 0.6875rem;
 	font-weight: 600;
 	line-height: 1.2;
 }
@@ -126,13 +127,13 @@ export default {
 	color: var(--pospire-text-muted);
 }
 .number-card__icon {
-	width: 46px;
-	height: 46px;
-	flex: 0 0 46px;
+	width: 32px;
+	height: 32px;
+	flex: 0 0 32px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 999px;
+	border-radius: 8px;
 	color: var(--card-accent);
 	background: var(--card-accent-bg);
 }

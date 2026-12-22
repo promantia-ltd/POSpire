@@ -1,4 +1,14 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Raleway:wght@700;800&family=Dancing+Script:wght@500;600;700&display=swap");
+/*
+ * Inter is bundled with the app (variable font copied from frappe-ui, SIL Open Font License)
+ * instead of Google Fonts, so offline tills keep the same type.
+ */
+@font-face {
+	font-family: "InterVar";
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("../fonts/Inter.var.woff2") format("woff2");
+}
 
 /*
  * POSpire UI Styles
@@ -24,6 +34,18 @@ body:has(.pos-page) {
 	font-family: "Samarkan", sans-serif !important;
 	font-size: 32px;
 	color: #000;
+}
+
+/* Font family for every SPA page (POS, Payments, Dashboard); Vuetify type classes inherit it. */
+.v-application,
+.v-overlay-container,
+.v-application [class*="text-h"],
+.v-application [class*="text-subtitle"],
+.v-application [class*="text-body"],
+.v-application .text-caption,
+.v-application .text-button,
+.v-application .text-overline {
+	font-family: var(--pospire-font-family) !important;
 }
 
 /* Font family - scoped to POS pages only */
@@ -2107,12 +2129,12 @@ body:has(.pos-page) .btn-toggle.active,
 	/* Core Colors */
 	--pospire-clean-white: #ffffff;
 	--pospire-deep-slate: #34495e;
-	--pospire-vibrant-teal: #00bcd4;
+	--pospire-vibrant-teal: #0097a7;
 
 	/* Status Colors */
-	--pospire-grass-green: #4caf50;
-	--pospire-safety-amber: #ff9800;
-	--pospire-vivid-red: #f44343;
+	--pospire-grass-green: #16a34a;
+	--pospire-safety-amber: #d97706;
+	--pospire-vivid-red: #dc2626;
 
 	/* Neutral Colors */
 	--pospire-light-gray: #f5f5f5;
@@ -2126,16 +2148,16 @@ body:has(.pos-page) .btn-toggle.active,
 	--pospire-surface: #ffffff;
 	--pospire-surface-soft: #f8fafc;
 	--pospire-surface-muted: #f1f5f9;
-	--pospire-border: #e2e8f0;
+	--pospire-border: #d0d5dd;
 	--pospire-border-subtle: #f1f5f9;
-	--pospire-text-primary: #0f172a;
-	--pospire-text-main: #334155;
-	--pospire-text-muted: #64748b;
+	--pospire-text-primary: #0b0f19;
+	--pospire-text-main: #1d2939;
+	--pospire-text-muted: #475467;
 	--pospire-text-faint: #94a3b8;
 	--pospire-hover-bg: #f1f5f9;
 	--pospire-card-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
-	--pospire-navbar-bg: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
-	--pospire-sidebar-bg: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+	--pospire-navbar-bg: #ffffff;
+	--pospire-sidebar-bg: #ffffff;
 	--pospire-sidebar-header-bg: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
 	--pospire-chart-grid: #e2e8f0;
 	--pospire-chart-tooltip-bg: #0f172a;
@@ -2143,15 +2165,15 @@ body:has(.pos-page) .btn-toggle.active,
 	--pospire-table-bar-track: #eef2f7;
 
 	/* Typography */
-	--pospire-font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--pospire-font-family: "InterVar", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 	--pospire-font-headline: 600 16px/1.5 var(--pospire-font-family);
 	--pospire-font-body-medium: 500 14px/1.5 var(--pospire-font-family);
 	--pospire-font-body-regular: 400 14px/1.5 var(--pospire-font-family);
 	--pospire-font-support: 400 12px/1.4 var(--pospire-font-family);
 
 	/* Button Heights */
-	--pospire-btn-primary-height: 44px;
-	--pospire-btn-secondary-height: 38px;
+	--pospire-btn-primary-height: 48px;
+	--pospire-btn-secondary-height: 40px;
 	--pospire-btn-toggle-height: 36px;
 
 	/* Input Specifications */
@@ -2162,19 +2184,19 @@ body:has(.pos-page) .btn-toggle.active,
 	--pospire-input-border-focus: 1px solid var(--pospire-vibrant-teal);
 
 	/* Gradients */
-	--pospire-gradient-teal: linear-gradient(135deg, #00bcd4 0%, #00acc1 100%);
-	--pospire-gradient-green: linear-gradient(135deg, #4caf50 0%, #43a047 100%);
-	--pospire-gradient-card: linear-gradient(180deg, #ffffff 0%, #f9f9f9 100%);
+	--pospire-gradient-teal: linear-gradient(0deg, #0097a7, #0097a7);
+	--pospire-gradient-green: linear-gradient(0deg, #16a34a, #16a34a);
+	--pospire-gradient-card: linear-gradient(0deg, #ffffff, #ffffff);
 	--pospire-gradient-background: linear-gradient(180deg, #ffffff 0%, #f5f5f5 100%);
 
 	/* Shadows */
-	--pospire-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.12);
-	--pospire-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.15);
+	--pospire-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+	--pospire-shadow-md: 0 4px 8px rgba(16, 24, 40, 0.08);
 	--pospire-shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.18);
 
 	/* Border Radius */
 	--pospire-radius-sm: 4px;
-	--pospire-radius-md: 6px;
+	--pospire-radius-md: 8px;
 	--pospire-radius-lg: 8px;
 	--pospire-radius-xl: 12px;
 
@@ -2212,7 +2234,7 @@ body:has(.pos-page) .btn-toggle.active,
 	--sidebar-header-bg: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
 	--hover-bg: #f1f5f9;
 	--hover-bg-dark: #e2e8f0;
-	--active-gradient: linear-gradient(135deg, #00bcd4 0%, #00acc1 100%);
+	--active-gradient: linear-gradient(0deg, #0097a7, #0097a7);
 
 	/* Fonts */
 	--brand-font-latin: "Inter", "Segoe UI", sans-serif;
@@ -2375,8 +2397,8 @@ html.pospire-theme-switching *::after {
 	--pospire-muted-text: var(--pospire-text-muted);
 	--pospire-hover-bg: rgba(148, 163, 184, 0.14);
 	--pospire-card-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
-	--pospire-navbar-bg: linear-gradient(135deg, #111827 0%, #1e293b 100%);
-	--pospire-sidebar-bg: linear-gradient(180deg, #111827 0%, #0f172a 100%);
+	--pospire-navbar-bg: #111827;
+	--pospire-sidebar-bg: #111827;
 	--pospire-sidebar-header-bg: linear-gradient(135deg, #1e293b 0%, #273449 100%);
 	--pospire-chart-grid: #334155;
 	--pospire-chart-tooltip-bg: #e2e8f0;
@@ -3874,10 +3896,7 @@ body:has(.pos-page) .v-select__content,
 
 /* Glow on hover */
 .pos-page .hover-glow:hover {
-	box-shadow:
-		0 0 10px var(--pospire-vibrant-teal),
-		0 0 20px rgba(0, 188, 212, 0.5),
-		0 0 30px rgba(0, 188, 212, 0.3);
+	box-shadow: 0 0 0 3px rgba(0, 175, 193, 0.25);
 	transition: box-shadow 0.3s ease;
 }
 
@@ -4709,7 +4728,7 @@ body:has(.pos-page) .page-body {
 /*
  * NOTE: A previous version of this file forced --v-layout-top: 48px on
  * .v-main:has(.pos-page) "to ensure footer borders are fully visible".
- * That hack lied about the navbar height (real height: 72px, see
+ * That hack lied about the navbar height (real height: 64px, see
  * Navbar.vue) and caused the navbar to overlay the top 24px of v-main's
  * content area — invisible while there was nothing pinned to the top of
  * v-main, but it clipped the OfflineBanner once we mounted it inside
@@ -4978,7 +4997,7 @@ body:has(.pos-page) .page-body {
 	position: sticky;
 	top: 0;
 	z-index: 5;
-	background: var(--pospire-light-gray, #f5f5f5) !important;
+	background: color-mix(in srgb, var(--pos-primary) 12%, var(--pos-surface)) !important; /* solid teal tint: sticky, so it must be opaque */
 }
 
 .pos-page .invoice-cart-section::-webkit-scrollbar {
@@ -5408,4 +5427,145 @@ body:has(.pos-page) .items-list-scroll .v-data-table .v-table__wrapper,
 		font-size: 0.75rem;
 		padding: 3px 8px;
 	}
+}
+
+/* ==========================================================================
+   POS redesign tokens (--pos-*)
+   Source: POSpire UI Redesign Specification v1.0, section 4 and Appendix A.
+   Light values come from the spec. Dark values follow the existing dark
+   palette (.v-theme--dark above), so the theme toggle behaves as before.
+   The legacy --pospire-* tokens stay in place for screens not yet redesigned.
+   ========================================================================== */
+:root {
+	/* Colour */
+	/*
+	 * Teal roles (white on #00afc1 is only 2.66:1, so it never carries text):
+	 *   --pos-primary        accents, tints, borders, focus rings
+	 *   --pos-primary-fill   solid button fill; label must be large and bold (3.51:1)
+	 *   --pos-primary-hover  hover / pressed fill (4.75:1 with white)
+	 *   --pos-primary-text   teal text or icons on a light surface (4.75:1)
+	 */
+	--pos-primary: #00afc1;
+	--pos-primary-fill: #0097a7;
+	--pos-primary-hover: #087f8c;
+	--pos-primary-pressed: #087f8c;
+	--pos-primary-text: #087f8c;
+	--pos-primary-tint: rgba(0, 175, 193, 0.12);
+	--pos-on-primary: #ffffff;
+	--pos-text: #0b0f19;
+	--pos-text-secondary: #475467;
+	--pos-bg: #f5f7fa;
+	--pos-surface: #ffffff;
+	/* "Black" look: near-black outlines on panels, cards, inputs and buttons;
+	   --pos-divider keeps table rows and separators light so dense lists stay readable. */
+	--pos-border: #1d2939;
+	--pos-divider: #d0d5dd;
+	--pos-success: #16a34a;
+	--pos-success-tint: rgba(22, 163, 74, 0.12);
+	--pos-warning: #d97706;
+	--pos-warning-tint: rgba(217, 119, 6, 0.14);
+	--pos-danger: #dc2626;
+	--pos-danger-tint: rgba(220, 38, 38, 0.1);
+
+	/* Radius */
+	--pos-radius-sm: 4px;
+	--pos-radius-md: 8px;
+	--pos-radius-lg: 12px;
+
+	/* Spacing (4px base) */
+	--pos-space-1: 4px;
+	--pos-space-2: 8px;
+	--pos-space-3: 12px;
+	--pos-space-4: 16px;
+	--pos-space-5: 20px;
+	--pos-space-6: 24px;
+	--pos-space-8: 32px;
+
+	/* Shadow */
+	--pos-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+	--pos-shadow-md: 0 4px 8px rgba(16, 24, 40, 0.08);
+
+	/* Typography (Inter is already loaded at the top of this file) */
+	--pos-font-family: var(--pospire-font-family);
+	--pos-font-title: 20px;
+	--pos-font-section: 16px;
+	--pos-font-product-name: 15px;
+	--pos-font-price: 17px;
+	--pos-font-body: 14px;
+	--pos-font-meta: 12px;
+	--pos-font-total: 28px;
+
+	/* Control sizes */
+	--pos-header-height: 64px;
+	--pos-input-height: 40px;
+	--pos-btn-height: 40px;
+	--pos-btn-primary-height: 48px;
+	--pos-touch-target: 40px;
+	--pos-cart-row-height: 56px;
+}
+
+.v-theme--dark {
+	--pos-primary: #00bcd4;
+	--pos-primary-fill: #00bcd4;
+	--pos-primary-hover: #26c6da;
+	--pos-primary-pressed: #0097a7;
+	--pos-primary-text: #26c6da;
+	--pos-primary-tint: rgba(0, 188, 212, 0.16);
+	--pos-on-primary: #0f172a;
+	--pos-text: #f8fafc;
+	--pos-text-secondary: #cbd5e1;
+	--pos-bg: #0f172a;
+	--pos-surface: #111827;
+	--pos-border: #64748b;
+	--pos-divider: #334155;
+	--pos-success: #66bb6a;
+	--pos-success-tint: rgba(102, 187, 106, 0.16);
+	--pos-warning: #ffb74d;
+	--pos-warning-tint: rgba(255, 183, 77, 0.16);
+	--pos-danger: #ef5350;
+	--pos-danger-tint: rgba(239, 83, 80, 0.16);
+	--pos-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+	--pos-shadow-md: 0 4px 8px rgba(0, 0, 0, 0.4);
+}
+
+/*
+ * "Black" look (Redmine #35402) on /pos, /payments and their dialogs (body:has
+ * reaches teleported overlays): outlined inputs get the same dark outline as
+ * the panels. Focused fields keep the teal ring, errors keep red.
+ */
+body:has(.pos-page, .payments-page) .v-field--variant-outlined:not(.v-field--focused):not(.v-field--disabled):not(.v-field--error) .v-field__outline {
+	color: var(--pos-border) !important; /* beats the legacy grey !important rule */
+	--v-field-border-opacity: 1;
+}
+
+/*
+ * Disabled fields stay readable: Vuetify fades the whole field to 38% and the
+ * legacy rules above lighten it further. Keep a visible grey outline and
+ * secondary-colour text on a light fill so they read as "locked", not missing.
+ */
+body:has(.pos-page, .payments-page) .v-field--variant-outlined.v-field--disabled {
+	opacity: 1 !important;
+	background: var(--pos-bg) !important;
+}
+
+body:has(.pos-page, .payments-page) .v-field--variant-outlined.v-field--disabled .v-field__outline {
+	color: var(--pos-text-secondary) !important;
+	--v-field-border-opacity: 0.6;
+}
+
+body:has(.pos-page, .payments-page) .v-field--variant-outlined.v-field--disabled input,
+body:has(.pos-page, .payments-page) .v-field--variant-outlined.v-field--disabled .v-field__input,
+body:has(.pos-page, .payments-page) .v-field--variant-outlined.v-field--disabled .v-field__prefix,
+body:has(.pos-page, .payments-page) .v-field--variant-outlined.v-field--disabled .v-field__suffix,
+body:has(.pos-page, .payments-page) .v-field--variant-outlined.v-field--disabled .v-label {
+	color: var(--pos-text-secondary) !important;
+	-webkit-text-fill-color: var(--pos-text-secondary);
+	opacity: 1 !important;
+}
+
+.pos-page .invoice-cart-section .v-data-table {
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius-lg);
+	box-shadow: none !important;
+	overflow: hidden;
 }

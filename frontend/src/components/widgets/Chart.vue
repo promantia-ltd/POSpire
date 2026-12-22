@@ -44,6 +44,10 @@ import {
 } from "chart.js";
 import { PRIMARY, CATEGORICAL } from "./palette";
 
+// Canvas text does not inherit CSS fonts; use the bundled Inter like the rest of the app.
+const CHART_FONT = '"InterVar", "Inter", system-ui, sans-serif';
+ChartJS.defaults.font.family = CHART_FONT;
+
 ChartJS.register(
 	Title,
 	Tooltip,
@@ -154,6 +158,7 @@ export default {
 						tension: 0.4,
 						pointRadius: 3,
 						borderRadius: props.variant === "bar" ? 6 : 0,
+						maxBarThickness: 40,
 					},
 				],
 			};
@@ -162,10 +167,13 @@ export default {
 		const htmlLegendItems = computed(() => {
 			if (!isRadial.value) return [];
 			const palette = Array.isArray(props.colors) ? props.colors : CATEGORICAL;
+			const total = props.values.reduce((sum, v) => sum + (Number(v) || 0), 0);
 			return props.labels.map((label, index) => ({
 				index,
 				label,
-				value: props.valueFormat(props.values[index] || 0),
+				value: `${props.valueFormat(props.values[index] || 0)}${
+					total ? ` · ${Math.round(((Number(props.values[index]) || 0) / total) * 100)}%` : ""
+				}`,
 				color: palette[index % palette.length],
 			}));
 		});
@@ -185,10 +193,10 @@ export default {
 				ctx.textAlign = "center";
 				ctx.textBaseline = "middle";
 				ctx.fillStyle = themeColors.value.muted;
-				ctx.font = "600 11px sans-serif";
+				ctx.font = `600 11px ${CHART_FONT}`;
 				ctx.fillText(__("Total"), cx, cy - 10);
 				ctx.fillStyle = themeColors.value.text;
-				ctx.font = "700 17px sans-serif";
+				ctx.font = `700 17px ${CHART_FONT}`;
 				ctx.fillText(props.valueFormat(total), cx, cy + 9);
 				ctx.restore();
 			},
@@ -281,7 +289,7 @@ export default {
 }
 .widget-chart__legend {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	grid-template-columns: 1fr;
 	gap: 8px 14px;
 	flex: 0 0 auto;
 	padding-top: 2px;
